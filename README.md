@@ -33,7 +33,7 @@
 - гарантированный периодический retry через Android WorkManager;
 - iOS;
 - физический брелок и ограничения опасных команд;
-- production signing key для публичного APK.
+- публикация в Google Play (подпись и AAB подготовлены, см. [docs/RELEASE.md](docs/RELEASE.md)); Cloud Platform пока доступна только через Tailscale.
 
 Подробности клиентской реализации: [docs/TRANSPORT_AND_SYNC.md](docs/TRANSPORT_AND_SYNC.md).
 
@@ -71,7 +71,7 @@ adb install -r --no-streaming android\app\build\outputs\apk\release\app-release.
 
 Тексты интерфейса не пишутся литералами в компонентах: новая строка сначала добавляется в `src/i18n/locales/en.ts` (канонический каталог), затем TypeScript потребует её во всех остальных 11 каталогах. В компонентах — `const { t, plural } = useTranslation()`. Язык берётся из ОС (`react-native-localize`) и перечитывается при возврате приложения на передний план; на Android 13+ язык yuNote можно выбрать отдельно в системных настройках приложения.
 
-Release-вариант текущего контрольного этапа подписан отладочным сертификатом, общим с Key Fob, чтобы Android signature permission разрешал IPC. Для публичного выпуска требуется отдельная production signing strategy.
+Release-вариант текущего контрольного этапа подписан отладочным сертификатом, общим с Key Fob, чтобы Android signature permission разрешал IPC. Выпуск в Google Play (upload key, общий с Key Fob ключ подписи, `bundleRelease`) — см. [docs/RELEASE.md](docs/RELEASE.md).
 
 ## Основные гарантии
 
