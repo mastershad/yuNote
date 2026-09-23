@@ -146,6 +146,7 @@ describe('notes repository', () => {
     const klass = await createClassFromNotes(db, {
       noteAId: (await createNote(db, { title: 'A', content: '' })).id,
       noteBId: (await createNote(db, { title: 'B', content: '' })).id,
+      name: 'Новый класс',
     });
     const unrelated = await createNote(db, { title: 'Unrelated', content: '' });
 
@@ -157,7 +158,7 @@ describe('notes repository', () => {
   it('deleting a classified note that leaves the class with 1 member dissolves it (notes.ts entry point)', async () => {
     const noteA = await createNote(db, { title: 'A', content: '' });
     const noteB = await createNote(db, { title: 'B', content: '' });
-    await createClassFromNotes(db, { noteAId: noteA.id, noteBId: noteB.id });
+    await createClassFromNotes(db, { noteAId: noteA.id, noteBId: noteB.id, name: 'Новый класс' });
 
     await deleteNote(db, noteA.id);
 

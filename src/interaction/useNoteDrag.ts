@@ -52,6 +52,8 @@ export function useNoteDrag(context: {
   notesStore: ReturnType<typeof createNotesStore>;
   classesStore: ReturnType<typeof createClassesStore>;
   screen: Screen;
+  /** Localized default name for a class created by dropping a note on a note. */
+  newClassName: string;
   feedback?: DragFeedback;
 }) {
   const feedback = context.feedback ?? androidDragFeedback;
@@ -62,7 +64,8 @@ export function useNoteDrag(context: {
   const animation = useDragAnimation();
 
   const fns: DropResolutionFns = {
-    createClassFromNotes: (input) => createClassFromNotesAndReload(context.db, context.notesStore, context.classesStore, input),
+    createClassFromNotes: (input) =>
+      createClassFromNotesAndReload(context.db, context.notesStore, context.classesStore, { ...input, name: context.newClassName }),
     addNoteToClass: (input) => addNoteToClassAndReload(context.db, context.notesStore, context.classesStore, input),
     removeNoteFromClass: (noteId) => removeNoteFromClassAndReload(context.db, context.notesStore, context.classesStore, noteId),
     deleteNote: (noteId) => context.notesStore.getState().deleteNote(noteId),

@@ -21,6 +21,7 @@ import { useSwipeToDelete } from '../interaction/useSwipeToDelete';
 import { usePendingItemUndo } from './usePendingItemUndo';
 import { InlineError } from './components';
 import type { ThemePalette } from './theme';
+import { useTranslation } from '../i18n';
 
 export function ListEditor(props: {
   list: List | null;
@@ -33,6 +34,7 @@ export function ListEditor(props: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const styles = useMemo(() => makeStyles(props.palette), [props.palette]);
+  const { t } = useTranslation();
   // Called before the props.list-null early return below, so it must live
   // here rather than after it -- a hook can't be called conditionally.
   // Safe to assume props.list is non-null inside restore: the undo banner
@@ -42,7 +44,7 @@ export function ListEditor(props: {
   // this callback could ever fire against the wrong list.
   const pendingUndo = usePendingItemUndo((restoredText) =>
     props.store.getState().addItem(props.list!.id, restoredText).catch(restoreError => {
-      setError(restoreError instanceof Error ? restoreError.message : 'Не удалось отменить удаление');
+      setError(restoreError instanceof Error ? restoreError.message : t('listEditor.undoFailed'));
     }),
   );
 
@@ -50,14 +52,14 @@ export function ListEditor(props: {
     // ListEditor stays mounted across list switches (ListsScreen just
     // toggles props.list, it doesn't unmount/remount this component), so a
     // pending undo from the previously open list must not survive into a
-    // different one -- otherwise tapping "Отменить" here would restore the
+    // different one -- otherwise tapping "Undo" here would restore the
     // old list's item into whichever list happens to be open now.
     pendingUndo.dismiss();
     if (props.list) {
       setText('');
       setError('');
       props.store.getState().loadItems(props.list.id).catch(loadError => {
-        setError(loadError instanceof Error ? loadError.message : 'Не удалось открыть список');
+        setError(loadError instanceof Error ? loadError.message : t('listEditor.loadFailed'));
       });
     }
   }, [props.list, props.store]);
@@ -69,7 +71,7 @@ export function ListEditor(props: {
   const add = async () => {
     const value = text.trim();
     if (!value) {
-      setError('Введите пункт списка');
+      setError(t('listEditor.itemRequired'));
       return;
     }
     setBusy(true);
@@ -78,7 +80,7 @@ export function ListEditor(props: {
       await props.store.getState().addItem(list.id, value);
       setText('');
     } catch (addError) {
-      setError(addError instanceof Error ? addError.message : 'Не удалось добавить пункт');
+      setError(addError instanceof Error ? addError.message : t('listEditor.addFailed'));
     } finally {
       setBusy(false);
     }
@@ -87,23 +89,23 @@ export function ListEditor(props: {
   const commitSwipeDelete = (item: ListItem) => {
     setError('');
     props.store.getState().removeItem(list.id, item.id).catch(removeError => {
-      setError(removeError instanceof Error ? removeError.message : 'Не удалось удалить пункт');
+      setError(removeError instanceof Error ? removeError.message : t('listEditor.removeFailed'));
     });
     pendingUndo.show({ itemId: item.id, text: item.text });
   };
 
   const confirmDelete = () => {
-    Alert.alert('Удалить список?', 'Все пункты этого списка будут удалены.', [
-      { text: 'Отмена', style: 'cancel' },
+    Alert.alert(t('listEditor.deleteConfirmTitle'), t('listEditor.deleteConfirmBody'), [
+      { text: t('common.cancel'), style: 'cancel' },
       {
-        text: 'Удалить',
+        text: t('common.delete'),
         style: 'destructive',
         onPress: () => {
           setBusy(true);
           void props.store.getState().deleteList(list.id)
             .then(props.onClose)
             .catch(deleteError => {
-              setError(deleteError instanceof Error ? deleteError.message : 'Не удалось удалить список');
+              setError(deleteError instanceof Error ? deleteError.message : t('listEditor.deleteFailed'));
             })
             .finally(() => setBusy(false));
         },
@@ -118,9 +120,9 @@ export function ListEditor(props: {
           app-level GestureHandlerRootView in App.tsx doesn't cover it. */}
       <GestureHandlerRootView style={styles.safe}>
         <View style={styles.topBar}>
-          <Pressable onPress={props.onClose} hitSlop={12}><Text style={styles.back}>Закрыть</Text></Pressable>
+          <Pressable onPress={props.onClose} hitSlop={12}><Text style={styles.back}>{t('common.close')}</Text></Pressable>
           <Text style={styles.heading} numberOfLines={1}>{list.title}</Text>
-          {list.sharingMode==='personal'?<Pressable testID="delete-list" onPress={confirmDelete} hitSlop={12}><Text style={styles.delete}>Удалить</Text></Pressable>:<View style={styles.actionPlaceholder}/>}
+          {list.sharingMode==='personal'?<Pressable testID="delete-list" onPress={confirmDelete} hitSlop={12}><Text style={styles.delete}>{t('common.delete')}</Text></Pressable>:<View style={styles.actionPlaceholder}/>}
         </View>
         {canEdit?<View style={styles.addRow}>
           <TextInput
@@ -128,7 +130,7 @@ export function ListEditor(props: {
             value={text}
             onChangeText={setText}
             onSubmitEditing={add}
-            placeholder="Новый пункт"
+            placeholder={t('listEditor.newItemPlaceholder')}
             placeholderTextColor={props.palette.mutedText}
             style={styles.input}
             returnKeyType="done"
@@ -139,7 +141,7 @@ export function ListEditor(props: {
         </View>:null}
         {error ? <InlineError message={error} palette={props.palette} /> : null}
         <ScrollView contentContainerStyle={styles.items} keyboardShouldPersistTaps="handled">
-          {items.length === 0 ? <Text style={styles.empty}>Добавьте первый пункт списка.</Text> : null}
+          {items.length === 0 ? <Text style={styles.empty}>{t('listEditor.empty')}</Text> : null}
           {items.map(item => (
             <ListItemRow
               key={item.id}
@@ -154,9 +156,9 @@ export function ListEditor(props: {
         </ScrollView>
         {pendingUndo.pending ? (
           <View style={styles.undoBanner}>
-            <Text style={styles.undoText}>Пункт удалён</Text>
+            <Text style={styles.undoText}>{t('listEditor.itemRemoved')}</Text>
             <Pressable testID="undo-remove-item" onPress={pendingUndo.confirmUndo} hitSlop={12}>
-              <Text style={styles.undoAction}>Отменить</Text>
+              <Text style={styles.undoAction}>{t('common.undo')}</Text>
             </Pressable>
           </View>
         ) : null}
@@ -178,6 +180,7 @@ function ListItemRow(props: {
   onSwipeDelete(): void;
 }) {
   const { item, sharingMode, canEdit, styles } = props;
+  const { t } = useTranslation();
   const [rowWidth, setRowWidth] = useState(0);
   const swipe = useSwipeToDelete(rowWidth, { enabled: canEdit, onCommit: props.onSwipeDelete });
 
@@ -187,7 +190,7 @@ function ListItemRow(props: {
         style={[styles.item, swipe.style]}
         onLayout={(event) => setRowWidth(event.nativeEvent.layout.width)}>
         {sharingMode==='shared'&&item.checked?(
-          <View testID={`completion-avatar-${item.id}`} accessibilityLabel={`Выполнил: ${item.completedByDisplayName??item.completedByPublicClientId}`} style={styles.completionAvatar}>
+          <View testID={`completion-avatar-${item.id}`} accessibilityLabel={t('listEditor.completedBy', { name: item.completedByDisplayName ?? item.completedByPublicClientId ?? '' })} style={styles.completionAvatar}>
             {item.completedByAvatarDataUri?<Image source={{uri:item.completedByAvatarDataUri}} style={styles.completionImage}/>:<Text style={styles.completionInitials}>{initials(item.completedByDisplayName??item.completedByPublicClientId??'')}</Text>}
           </View>
         ):(<Pressable

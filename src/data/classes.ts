@@ -98,12 +98,14 @@ export async function dissolveClassIfNeededInTransaction(tx: OpSqliteExecutor, c
   return events;
 }
 
-export async function createClassFromNotes(db: OpSqliteDb, input: { noteAId: string; noteBId: string }): Promise<Class> {
+// `name` comes from the UI (already localized) -- the data layer stays
+// language-agnostic.
+export async function createClassFromNotes(db: OpSqliteDb, input: { noteAId: string; noteBId: string; name: string }): Promise<Class> {
   if (input.noteAId === input.noteBId) throw new Error('Cannot create a class from a note and itself');
   const id = generateId();
   const outcome = await runLocalOperation(db, {
     operationId: generateId(),
-    request: { action: 'createClassFromNotes', id, noteAId: input.noteAId, noteBId: input.noteBId },
+    request: { action: 'createClassFromNotes', id, noteAId: input.noteAId, noteBId: input.noteBId, name: input.name },
     execute: async (tx) => {
       const { rows: rowsA } = await tx.execute('SELECT class_id FROM notes WHERE id=?', [input.noteAId]);
       const { rows: rowsB } = await tx.execute('SELECT class_id FROM notes WHERE id=?', [input.noteBId]);
@@ -111,7 +113,7 @@ export async function createClassFromNotes(db: OpSqliteDb, input: { noteAId: str
       const classIdA = (rowsA[0] as unknown as { class_id: string | null }).class_id;
       const classIdB = (rowsB[0] as unknown as { class_id: string | null }).class_id;
       if (classIdA !== null || classIdB !== null) throw new Error('One or both notes already belongs to a class');
-      const created = await createClassInTransaction(tx, { id, name: 'Новый класс' });
+      const created = await createClassInTransaction(tx, { id, name: input.name });
       const updatedA = await updateNoteInTransaction(tx, input.noteAId, { classId: id });
       const updatedB = await updateNoteInTransaction(tx, input.noteBId, { classId: id });
       return { result: created.klass, events: [...created.events, ...updatedA.events, ...updatedB.events] };

@@ -12,6 +12,7 @@ import {
 import type { Note } from '../data/notes';
 import type { ThemePalette } from './theme';
 import { InlineError } from './components';
+import { useTranslation } from '../i18n';
 
 export function NoteEditor(props: {
   note: Note | null;
@@ -26,6 +27,7 @@ export function NoteEditor(props: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const styles = useMemo(() => makeStyles(props.palette), [props.palette]);
+  const { t } = useTranslation();
 
   useEffect(() => {
     if (props.visible) {
@@ -39,10 +41,10 @@ export function NoteEditor(props: {
     setBusy(true);
     setError('');
     try {
-      await props.onSave({ title: title.trim() || 'Без названия', content });
+      await props.onSave({ title: title.trim() || t('common.untitled'), content });
       props.onClose();
     } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : 'Не удалось сохранить заметку');
+      setError(saveError instanceof Error ? saveError.message : t('noteEditor.saveFailed'));
     } finally {
       setBusy(false);
     }
@@ -50,12 +52,12 @@ export function NoteEditor(props: {
 
   const confirmDelete = () => {
     Alert.alert(
-      'Удалить заметку?',
-      'Это действие нельзя отменить.',
+      t('noteEditor.deleteConfirmTitle'),
+      t('noteEditor.deleteConfirmBody'),
       [
-        { text: 'Отмена', style: 'cancel' },
+        { text: t('common.cancel'), style: 'cancel' },
         {
-          text: 'Удалить',
+          text: t('common.delete'),
           style: 'destructive',
           onPress: () => {
             setBusy(true);
@@ -63,7 +65,7 @@ export function NoteEditor(props: {
             void props.onDelete?.()
               .then(props.onClose)
               .catch(deleteError => {
-                setError(deleteError instanceof Error ? deleteError.message : 'Не удалось удалить заметку');
+                setError(deleteError instanceof Error ? deleteError.message : t('noteEditor.deleteFailed'));
               })
               .finally(() => setBusy(false));
           },
@@ -76,17 +78,17 @@ export function NoteEditor(props: {
     <Modal visible={props.visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={props.onClose}>
       <View style={styles.safe}>
         <View style={styles.topBar}>
-          <Pressable onPress={props.onClose} hitSlop={12}><Text style={styles.secondaryAction}>Закрыть</Text></Pressable>
-          <Text style={styles.editorTitle}>{props.note ? 'Редактирование' : 'Новая заметка'}</Text>
+          <Pressable onPress={props.onClose} hitSlop={12}><Text style={styles.secondaryAction}>{t('common.close')}</Text></Pressable>
+          <Text style={styles.editorTitle}>{props.note ? t('noteEditor.editTitle') : t('noteEditor.newTitle')}</Text>
           <Pressable testID="save-note" onPress={save} disabled={busy} hitSlop={12}>
-            {busy ? <ActivityIndicator color={props.palette.accent} /> : <Text style={styles.primaryAction}>Готово</Text>}
+            {busy ? <ActivityIndicator color={props.palette.accent} /> : <Text style={styles.primaryAction}>{t('noteEditor.done')}</Text>}
           </Pressable>
         </View>
         <TextInput
           testID="note-title-input"
           value={title}
           onChangeText={setTitle}
-          placeholder="Название"
+          placeholder={t('noteEditor.titlePlaceholder')}
           placeholderTextColor={props.palette.mutedText}
           style={styles.titleInput}
           maxLength={160}
@@ -95,7 +97,7 @@ export function NoteEditor(props: {
           testID="note-body-input"
           value={content}
           onChangeText={setContent}
-          placeholder="Начните писать…"
+          placeholder={t('noteEditor.bodyPlaceholder')}
           placeholderTextColor={props.palette.mutedText}
           style={styles.bodyInput}
           multiline
@@ -104,7 +106,7 @@ export function NoteEditor(props: {
         {error ? <InlineError message={error} palette={props.palette} /> : null}
         {props.note ? (
           <Pressable testID="delete-note" onPress={confirmDelete} disabled={busy} style={styles.deleteButton}>
-            <Text style={styles.deleteText}>Удалить заметку</Text>
+            <Text style={styles.deleteText}>{t('noteEditor.deleteNote')}</Text>
           </Pressable>
         ) : null}
       </View>

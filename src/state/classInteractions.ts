@@ -18,7 +18,7 @@ async function reloadBoth(db: OpSqliteDb, notesStore: NotesStore, classesStore: 
 
 export async function createClassFromNotesAndReload(
   db: OpSqliteDb, notesStore: NotesStore, classesStore: ClassesStore,
-  input: { noteAId: string; noteBId: string },
+  input: { noteAId: string; noteBId: string; name: string },
 ): Promise<Class> {
   const klass = await createClassFromNotes(db, input);
   await reloadBoth(db, notesStore, classesStore);

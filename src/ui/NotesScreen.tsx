@@ -13,6 +13,7 @@ import { ClassCard } from './ClassCard';
 import { ClassViewHeader } from './ClassViewHeader';
 import { NoteEditor } from './NoteEditor';
 import type { ThemePalette } from './theme';
+import { useTranslation } from '../i18n';
 
 const EMPTY_RECT: Rect = { x: 0, y: 0, width: 0, height: 0 };
 type TargetTypeGuess = 'note' | 'class' | 'delete' | 'all-notes' | null;
@@ -45,6 +46,7 @@ export function NotesScreen(props: {
   const [editing, setEditing] = useState<Note | 'new' | null>(null);
   const [error, setError] = useState('');
   const styles = useMemo(() => makeStyles(props.palette), [props.palette]);
+  const { t } = useTranslation();
   const deleteZoneRef = useRef<View>(null);
   const allNotesZoneRef = useRef<View>(null);
 
@@ -53,6 +55,7 @@ export function NotesScreen(props: {
     notesStore: props.store,
     classesStore: props.classesStore,
     screen: screen.view === 'root' ? { view: 'root' } : { view: 'class', classId: screen.classId },
+    newClassName: t('classes.defaultName'),
   });
 
   // The Delete/All-Notes zones only exist in the tree (and re-register their
@@ -91,7 +94,7 @@ export function NotesScreen(props: {
       ? props.store.getState().loadNotes({ classId: null, sort: 'date-desc' })
       : props.store.getState().loadNotes({ classId: screen.classId, sort: 'date-desc' });
     Promise.all([loadForScreen, props.classesStore.getState().loadClasses()]).catch(loadError => {
-      setError(loadError instanceof Error ? loadError.message : 'Не удалось загрузить заметки');
+      setError(loadError instanceof Error ? loadError.message : t('notes.loadFailed'));
     });
   }, [props.store, props.classesStore, screen]);
 
@@ -101,7 +104,7 @@ export function NotesScreen(props: {
   return (
     <View testID="notes-screen" style={styles.screen}>
       {screen.view === 'root' ? (
-        <ScreenHeader eyebrow="YUNOTE" title="Заметки" subtitle="Ваши мысли всегда рядом." palette={props.palette} />
+        <ScreenHeader eyebrow="YUNOTE" title={t('notes.title')} subtitle={t('notes.subtitle')} palette={props.palette} />
       ) : (
         <ClassViewHeader
           name={screen.className}
@@ -141,7 +144,7 @@ export function NotesScreen(props: {
             )
           }
           ListEmptyComponent={
-            <EmptyState symbol="✎" title="Здесь появятся заметки" body="Сохраните первую мысль — она останется на телефоне." palette={props.palette} />
+            <EmptyState symbol="✎" title={t('notes.emptyTitle')} body={t('notes.emptyBody')} palette={props.palette} />
           }
         />
       ) : (
@@ -159,7 +162,7 @@ export function NotesScreen(props: {
             />
           )}
           ListEmptyComponent={
-            <EmptyState symbol="✎" title="Класс пуст" body="Перетащите сюда заметку с главного экрана." palette={props.palette} />
+            <EmptyState symbol="✎" title={t('classes.emptyTitle')} body={t('classes.emptyBody')} palette={props.palette} />
           }
         />
       )}
@@ -173,7 +176,7 @@ export function NotesScreen(props: {
             });
           }}
           style={styles.deleteZone}>
-          <Text style={styles.deleteZoneLabel}>🗑 Удалить</Text>
+          <Text style={styles.deleteZoneLabel}>{t('notes.dropDelete')}</Text>
         </View>
       ) : null}
       {drag.draggingId !== null && screen.view === 'class' ? (
@@ -186,11 +189,11 @@ export function NotesScreen(props: {
             });
           }}
           style={styles.allNotesZone}>
-          <Text style={styles.allNotesZoneLabel}>↑ Все заметки</Text>
+          <Text style={styles.allNotesZoneLabel}>{t('notes.dropAllNotes')}</Text>
         </View>
       ) : null}
       {screen.view === 'root' ? (
-        <FloatingAddButton testID="add-note" label="Добавить заметку" onPress={() => setEditing('new')} palette={props.palette} />
+        <FloatingAddButton testID="add-note" label={t('notes.add')} onPress={() => setEditing('new')} palette={props.palette} />
       ) : null}
       <NoteEditor
         visible={editing !== null}
@@ -210,11 +213,11 @@ export function NotesScreen(props: {
   );
 }
 
-function formatDate(iso: string): string {
+function formatDate(iso: string, language: string): string {
   const value = new Date(iso);
   return Number.isNaN(value.getTime())
     ? ''
-    : value.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' });
+    : value.toLocaleDateString(language, { day: 'numeric', month: 'short' });
 }
 
 // Wraps a non-draggable drop target (a root-feed ClassCard) so it registers
@@ -255,6 +258,7 @@ function DraggableNoteCard(props: {
   styles: ReturnType<typeof makeStyles>;
 }) {
   const { note, drag, idToType, onPress, styles } = props;
+  const { t, language } = useTranslation();
   const originRef = useRef<Rect>(EMPTY_RECT);
   const cardRef = useRef<View>(null);
 
@@ -284,9 +288,9 @@ function DraggableNoteCard(props: {
           style={({ pressed }) => [styles.cardInner, pressed && styles.pressed]}>
           <View style={styles.cardAccent} />
           <View style={styles.cardContent}>
-            <Text numberOfLines={1} style={styles.cardTitle}>{note.title || 'Без названия'}</Text>
-            <Text numberOfLines={3} style={styles.cardBody}>{note.content || 'Пустая заметка'}</Text>
-            <Text style={styles.cardMeta}>{formatDate(note.updatedAt)}</Text>
+            <Text numberOfLines={1} style={styles.cardTitle}>{note.title || t('common.untitled')}</Text>
+            <Text numberOfLines={3} style={styles.cardBody}>{note.content || t('notes.emptyNote')}</Text>
+            <Text style={styles.cardMeta}>{formatDate(note.updatedAt, language)}</Text>
           </View>
         </Pressable>
       </Animated.View>

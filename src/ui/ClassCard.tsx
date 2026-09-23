@@ -2,14 +2,7 @@ import React, { useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { Class } from '../data/classes';
 import type { ThemePalette } from './theme';
-
-function pluralizeNotes(count: number): string {
-  const mod10 = count % 10;
-  const mod100 = count % 100;
-  if (mod10 === 1 && mod100 !== 11) return `${count} заметка`;
-  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 10 || mod100 >= 20)) return `${count} заметки`;
-  return `${count} заметок`;
-}
+import { useTranslation } from '../i18n';
 
 export function ClassCard(props: {
   klass: Class;
@@ -19,6 +12,7 @@ export function ClassCard(props: {
   hovered?: boolean;
 }) {
   const styles = useMemo(() => makeStyles(props.palette), [props.palette]);
+  const { plural } = useTranslation();
   return (
     <Pressable
       testID={`class-${props.klass.id}`}
@@ -29,7 +23,7 @@ export function ClassCard(props: {
       <View style={styles.cardAccent} />
       <View style={styles.cardContent}>
         <Text numberOfLines={1} style={styles.cardTitle}>{props.klass.name}</Text>
-        <Text style={styles.cardBody}>{pluralizeNotes(props.noteCount)}</Text>
+        <Text style={styles.cardBody}>{plural('classes.noteCount', props.noteCount)}</Text>
       </View>
     </Pressable>
   );

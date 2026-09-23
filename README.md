@@ -46,6 +46,7 @@
 - `src/security/`: интерфейс Android installation key;
 - `src/sync/`: enrollment, batching, signing и direct sync coordinator;
 - `src/ui/`: заметки, списки и темы;
+- `src/i18n/`: язык интерфейса по языку телефона (12 языков, как в Key Fob; иначе английский);
 - `android/`: Activity, Headless service, Keystore и native modules;
 - `test/`: unit/integration tests;
 - `docs/superpowers/`: исторические спецификации и планы.
@@ -67,6 +68,8 @@ cd android
 ```powershell
 adb install -r --no-streaming android\app\build\outputs\apk\release\app-release.apk
 ```
+
+Тексты интерфейса не пишутся литералами в компонентах: новая строка сначала добавляется в `src/i18n/locales/en.ts` (канонический каталог), затем TypeScript потребует её во всех остальных 11 каталогах. В компонентах — `const { t, plural } = useTranslation()`. Язык берётся из ОС (`react-native-localize`) и перечитывается при возврате приложения на передний план; на Android 13+ язык yuNote можно выбрать отдельно в системных настройках приложения.
 
 Release-вариант текущего контрольного этапа подписан отладочным сертификатом, общим с Key Fob, чтобы Android signature permission разрешал IPC. Для публичного выпуска требуется отдельная production signing strategy.
 

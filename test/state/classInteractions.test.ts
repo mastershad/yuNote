@@ -34,7 +34,7 @@ describe('classInteractions', () => {
     await classesStore.getState().loadClasses();
     expect(notesStore.getState().notes).toHaveLength(2);
 
-    const klass = await createClassFromNotesAndReload(db, notesStore, classesStore, { noteAId: noteA.id, noteBId: noteB.id });
+    const klass = await createClassFromNotesAndReload(db, notesStore, classesStore, { noteAId: noteA.id, noteBId: noteB.id, name: 'Новый класс' });
 
     expect(notesStore.getState().notes).toHaveLength(0); // both notes are now classified, out of the root feed
     expect(classesStore.getState().classes.map((c) => c.id)).toEqual([klass.id]);
@@ -46,7 +46,7 @@ describe('classInteractions', () => {
     const classesStore = createClassesStore(db);
     const noteA = await createNote(db, { title: 'A', content: '' });
     const noteB = await createNote(db, { title: 'B', content: '' });
-    const klass = await createClassFromNotes(db, { noteAId: noteA.id, noteBId: noteB.id });
+    const klass = await createClassFromNotes(db, { noteAId: noteA.id, noteBId: noteB.id, name: 'Новый класс' });
     const noteC = await createNote(db, { title: 'C', content: '' });
     await notesStore.getState().loadNotes({ classId: null, sort: 'date-desc' });
     await classesStore.getState().loadClasses();
@@ -62,7 +62,7 @@ describe('classInteractions', () => {
     const classesStore = createClassesStore(db);
     const noteA = await createNote(db, { title: 'A', content: '' });
     const noteB = await createNote(db, { title: 'B', content: '' });
-    await createClassFromNotes(db, { noteAId: noteA.id, noteBId: noteB.id });
+    await createClassFromNotes(db, { noteAId: noteA.id, noteBId: noteB.id, name: 'Новый класс' });
     await notesStore.getState().loadNotes({ classId: null, sort: 'date-desc' });
     await classesStore.getState().loadClasses();
 

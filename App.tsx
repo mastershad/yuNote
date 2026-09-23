@@ -15,6 +15,7 @@ import { createAppStores, type AppStores } from './src/app/stores';
 import { NotesScreen } from './src/ui/NotesScreen';
 import { ListsScreen } from './src/ui/ListsScreen';
 import { getThemePalette, type ThemePalette } from './src/ui/theme';
+import { LocaleProvider, useTranslation } from './src/i18n';
 
 type Tab = 'notes' | 'lists';
 
@@ -22,12 +23,23 @@ export interface AppProps {
   bootstrap?: () => Promise<AppStores>;
 }
 
-export default function App({ bootstrap = createAppStores }: AppProps) {
+export default function App(props: AppProps) {
+  return (
+    <LocaleProvider>
+      <AppShell {...props} />
+    </LocaleProvider>
+  );
+}
+
+function AppShell({ bootstrap = createAppStores }: AppProps) {
+  const { t } = useTranslation();
   const mode = useColorScheme() === 'dark' ? 'dark' : 'light';
   const palette = useMemo(() => getThemePalette(mode), [mode]);
   const styles = useMemo(() => createStyles(palette), [palette]);
   const [stores, setStores] = useState<AppStores | null>(null);
-  const [startupError, setStartupError] = useState<string | null>(null);
+  // `message: null` = a non-Error rejection; rendered as the localized
+  // "unknown error" at display time so the bootstrap effect needn't depend on `t`.
+  const [startupError, setStartupError] = useState<{ message: string | null } | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [tab, setTab] = useState<Tab>('notes');
 
@@ -59,7 +71,7 @@ export default function App({ bootstrap = createAppStores }: AppProps) {
       })
       .catch(error => {
         if (active) {
-          setStartupError(error instanceof Error ? error.message : 'Неизвестная ошибка');
+          setStartupError({ message: error instanceof Error ? error.message : null });
         }
       });
 
@@ -97,16 +109,16 @@ export default function App({ bootstrap = createAppStores }: AppProps) {
           <View style={styles.center} testID="startup-loading">
             <View style={styles.brandMark}><Text style={styles.brandEmoji}>🦝</Text></View>
             <ActivityIndicator size="large" color={palette.accent} />
-            <Text style={styles.muted}>Открываем ваши заметки…</Text>
+            <Text style={styles.muted}>{t('app.loading')}</Text>
           </View>
         ) : null}
         {!stores && startupError ? (
           <View style={styles.center} testID="startup-error">
             <View style={styles.brandMark}><Text style={styles.brandEmoji}>🦝</Text></View>
-            <Text style={styles.errorTitle}>Не удалось открыть заметки</Text>
-            <Text style={styles.muted}>{startupError}</Text>
+            <Text style={styles.errorTitle}>{t('app.startupFailed')}</Text>
+            <Text style={styles.muted}>{startupError.message ?? t('app.unknownError')}</Text>
             <Pressable testID="startup-retry" onPress={retry} style={styles.primaryButton}>
-              <Text style={styles.primaryButtonText}>Повторить</Text>
+              <Text style={styles.primaryButtonText}>{t('app.retry')}</Text>
             </Pressable>
           </View>
         ) : null}
@@ -121,7 +133,7 @@ export default function App({ bootstrap = createAppStores }: AppProps) {
             </View>
             <View style={styles.tabBar}>
               <TabButton
-                label="Заметки"
+                label={t('app.tabNotes')}
                 symbol="▤"
                 selected={tab === 'notes'}
                 onPress={() => setTab('notes')}
@@ -129,7 +141,7 @@ export default function App({ bootstrap = createAppStores }: AppProps) {
                 palette={palette}
               />
               <TabButton
-                label="Списки"
+                label={t('app.tabLists')}
                 symbol="✓"
                 selected={tab === 'lists'}
                 onPress={() => setTab('lists')}

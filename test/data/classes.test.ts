@@ -94,7 +94,7 @@ describe('classes repository', () => {
     const noteA = await createNote(db, { title: 'Идея', content: 'A' });
     const noteB = await createNote(db, { title: 'Другая идея', content: 'B' });
 
-    const klass = await createClassFromNotes(db, { noteAId: noteA.id, noteBId: noteB.id });
+    const klass = await createClassFromNotes(db, { noteAId: noteA.id, noteBId: noteB.id, name: 'Новый класс' });
 
     expect(klass.name).toBe('Новый класс');
     const { rows } = await db.execute('SELECT id,class_id FROM notes ORDER BY id');
@@ -110,7 +110,7 @@ describe('classes repository', () => {
     const noteA = await createNote(db, { title: 'A', content: '' });
     const noteB = await createNote(db, { title: 'B', content: '' });
 
-    await createClassFromNotes(db, { noteAId: noteA.id, noteBId: noteB.id });
+    await createClassFromNotes(db, { noteAId: noteA.id, noteBId: noteB.id, name: 'Новый класс' });
 
     const events = (await db.execute('SELECT entity_type,entity_id,mutation FROM mutation_journal ORDER BY dataset_revision,sequence')).rows ?? [];
     expect(events.every((e) => e.entity_type !== 'class')).toBe(true);
@@ -124,7 +124,7 @@ describe('classes repository', () => {
     const noteA = await createNote(db, { title: 'A', content: '', classId: existing.id });
     const noteB = await createNote(db, { title: 'B', content: '' });
 
-    await expect(createClassFromNotes(db, { noteAId: noteA.id, noteBId: noteB.id })).rejects.toThrow(/already belongs/);
+    await expect(createClassFromNotes(db, { noteAId: noteA.id, noteBId: noteB.id, name: 'Новый класс' })).rejects.toThrow(/already belongs/);
 
     expect((await listClasses(db)).length).toBe(1); // no orphaned second class created
   });
@@ -132,13 +132,13 @@ describe('classes repository', () => {
   it('createClassFromNotes rejects if either note no longer exists', async () => {
     const noteA = await createNote(db, { title: 'A', content: '' });
 
-    await expect(createClassFromNotes(db, { noteAId: noteA.id, noteBId: 'missing' })).rejects.toThrow(/no longer exist/);
+    await expect(createClassFromNotes(db, { noteAId: noteA.id, noteBId: 'missing', name: 'Новый класс' })).rejects.toThrow(/no longer exist/);
   });
 
   it('createClassFromNotes rejects a note dropped onto itself (same id twice), rather than creating a 1-member class', async () => {
     const noteA = await createNote(db, { title: 'A', content: '' });
 
-    await expect(createClassFromNotes(db, { noteAId: noteA.id, noteBId: noteA.id })).rejects.toThrow(/itself/);
+    await expect(createClassFromNotes(db, { noteAId: noteA.id, noteBId: noteA.id, name: 'Новый класс' })).rejects.toThrow(/itself/);
 
     expect(await listClasses(db)).toEqual([]); // no invariant-violating class left behind
   });
@@ -167,7 +167,7 @@ describe('classes repository', () => {
   it('the ≥2-member invariant holds via removeNoteFromClass: removing the second-to-last note dissolves the class', async () => {
     const noteA = await createNote(db, { title: 'A', content: '' });
     const noteB = await createNote(db, { title: 'B', content: '' });
-    const klass = await createClassFromNotes(db, { noteAId: noteA.id, noteBId: noteB.id });
+    const klass = await createClassFromNotes(db, { noteAId: noteA.id, noteBId: noteB.id, name: 'Новый класс' });
 
     const removed = await removeNoteFromClass(db, noteA.id);
 
@@ -180,7 +180,7 @@ describe('classes repository', () => {
   it('the ≥2-member invariant holds via deleteNote: deleting the second-to-last note dissolves the class', async () => {
     const noteA = await createNote(db, { title: 'A', content: '' });
     const noteB = await createNote(db, { title: 'B', content: '' });
-    await createClassFromNotes(db, { noteAId: noteA.id, noteBId: noteB.id });
+    await createClassFromNotes(db, { noteAId: noteA.id, noteBId: noteB.id, name: 'Новый класс' });
 
     await deleteNote(db, noteA.id);
 
@@ -192,7 +192,7 @@ describe('classes repository', () => {
   it('a class with 3+ members just gets touched (rev bump) when one note is removed, not dissolved', async () => {
     const noteA = await createNote(db, { title: 'A', content: '' });
     const noteB = await createNote(db, { title: 'B', content: '' });
-    const klass = await createClassFromNotes(db, { noteAId: noteA.id, noteBId: noteB.id });
+    const klass = await createClassFromNotes(db, { noteAId: noteA.id, noteBId: noteB.id, name: 'Новый класс' });
     const noteC = await createNote(db, { title: 'C', content: '' });
     await addNoteToClass(db, { noteId: noteC.id, classId: klass.id });
 
@@ -212,7 +212,7 @@ describe('classes repository', () => {
   it('listClassNoteCounts returns member counts keyed by class id', async () => {
     const noteA = await createNote(db, { title: 'A', content: '' });
     const noteB = await createNote(db, { title: 'B', content: '' });
-    const klass = await createClassFromNotes(db, { noteAId: noteA.id, noteBId: noteB.id });
+    const klass = await createClassFromNotes(db, { noteAId: noteA.id, noteBId: noteB.id, name: 'Новый класс' });
     const emptyish = await createClass(db, 'Только что созданный'); // 0 members, valid pre-dissolve-check state
 
     const counts = await listClassNoteCounts(db);

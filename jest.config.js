@@ -11,6 +11,9 @@ module.exports = {
   // below -- Jest replaces same-key arrays between preset and project
   // config rather than merging them.
   setupFilesAfterEnv: ['react-native-gesture-handler/jestSetup'],
+  moduleNameMapper: {
+    '^react-native-localize$': '<rootDir>/__mocks__/react-native-localize.js',
+  },
   // @react-native/jest-preset's custom test environment (jest/react-native-env.js)
   // hard-codes `customExportConditions` as a class field, so a top-level
   // `customExportConditions` key here is silently ignored (or rejected as an

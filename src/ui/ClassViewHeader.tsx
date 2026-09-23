@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { ThemePalette } from './theme';
+import { useTranslation } from '../i18n';
 
 export function ClassViewHeader(props: {
   name: string;
@@ -9,6 +10,7 @@ export function ClassViewHeader(props: {
   palette: ThemePalette;
 }) {
   const styles = useMemo(() => makeStyles(props.palette), [props.palette]);
+  const { t } = useTranslation();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(props.name);
 
@@ -21,7 +23,7 @@ export function ClassViewHeader(props: {
 
   return (
     <View style={styles.header}>
-      <Pressable testID="class-back" accessibilityRole="button" accessibilityLabel="Назад" onPress={props.onBack} hitSlop={12} style={styles.backButton}>
+      <Pressable testID="class-back" accessibilityRole="button" accessibilityLabel={t('classes.back')} onPress={props.onBack} hitSlop={12} style={styles.backButton}>
         <Text style={styles.backArrow}>←</Text>
       </Pressable>
       {editing ? (
