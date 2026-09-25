@@ -89,6 +89,16 @@ export function NotesScreen(props: {
     return id => (noteIds.has(id) ? 'note' : null);
   }, [screen.view, notes, classes]);
 
+  // Auto-dissolve (spec §9 #1/#2): dragging the second-to-last note out of a
+  // class deletes the class in the DB. The open class view must follow,
+  // otherwise it shows a header, empty state and rename control for a class
+  // that no longer exists (and rename would throw).
+  useEffect(() => {
+    if (screen.view === 'class' && !classes.some(klass => klass.id === screen.classId)) {
+      setScreen({ view: 'root' });
+    }
+  }, [screen, classes]);
+
   useEffect(() => {
     const loadForScreen = screen.view === 'root'
       ? props.store.getState().loadNotes({ classId: null, sort: 'date-desc' })
@@ -171,8 +181,8 @@ export function NotesScreen(props: {
           ref={deleteZoneRef}
           testID="drag-delete-zone"
           onLayout={() => {
-            deleteZoneRef.current?.measureInWindow((x, y, width, height) => {
-              drag.registerTarget('delete-zone', { x, y, width, height });
+            drag.trackTarget('delete-zone', done => {
+              deleteZoneRef.current?.measureInWindow((x, y, width, height) => done({ x, y, width, height }));
             });
           }}
           style={styles.deleteZone}>
@@ -184,8 +194,8 @@ export function NotesScreen(props: {
           ref={allNotesZoneRef}
           testID="drag-all-notes-zone"
           onLayout={() => {
-            allNotesZoneRef.current?.measureInWindow((x, y, width, height) => {
-              drag.registerTarget('all-notes-zone', { x, y, width, height });
+            drag.trackTarget('all-notes-zone', done => {
+              allNotesZoneRef.current?.measureInWindow((x, y, width, height) => done({ x, y, width, height }));
             });
           }}
           style={styles.allNotesZone}>
@@ -236,8 +246,10 @@ function DropTargetLayout(props: { id: string; drag: ReturnType<typeof useNoteDr
     <View
       ref={viewRef}
       onLayout={() => {
-        viewRef.current?.measureInWindow((x, y, width, height) => {
-          props.drag.registerTarget(props.id, { x, y, width, height });
+        // Tracked, not a one-off rect: onLayout doesn't fire on scroll, so the
+        // registry re-measures every target at pickup (useNoteDrag).
+        props.drag.trackTarget(props.id, done => {
+          viewRef.current?.measureInWindow((x, y, width, height) => done({ x, y, width, height }));
         });
       }}>
       {props.children}
@@ -275,10 +287,12 @@ function DraggableNoteCard(props: {
       <Animated.View
         ref={cardRef}
         onLayout={() => {
-          cardRef.current?.measureInWindow((x, y, width, height) => {
-            const rect = { x, y, width, height };
-            originRef.current = rect;
-            drag.registerTarget(note.id, rect);
+          drag.trackTarget(note.id, done => {
+            cardRef.current?.measureInWindow((x, y, width, height) => {
+              const rect = { x, y, width, height };
+              originRef.current = rect;
+              done(rect);
+            });
           });
         }}
         style={[styles.card, isDragging && drag.animation.style]}>

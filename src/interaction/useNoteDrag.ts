@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
 import type { OpSqliteDb } from '../db/connection';
-import { createDropTargetRegistry, type Rect } from './dropTargetRegistry';
-import { useDraggable } from './useDraggable';
+import { createDropTargetRegistry, type DropTargetRegistry, type Rect, type TargetMeasurer } from './dropTargetRegistry';
+import { useDraggable, type DraggableCallbacks } from './useDraggable';
 import { useDragAnimation } from './useDragAnimation';
 import { createClassFromNotesAndReload, addNoteToClassAndReload, removeNoteFromClassAndReload } from '../state/classInteractions';
 import type { createNotesStore } from '../state/notesStore';
@@ -47,6 +47,89 @@ export async function resolveDrop(
   }
 }
 
+/** Per-drag state that must survive re-renders: the gesture callbacks are
+ * rebuilt every render, so a closure-local flag would reset mid-drag. */
+export interface DragSession {
+  pickedUpId: string | null;
+  lastHoveredId: string | null;
+}
+
+type DragAnimationControls = Pick<ReturnType<typeof useDragAnimation>, 'playPickUp' | 'playMove' | 'playDropSuccess' | 'playCancel' | 'reset'>;
+
+/**
+ * The gesture callbacks for one note card, with a pickup gate: onMove/onDrop
+ * do nothing unless this note was actually picked up by the long-press. RNGH
+ * can deliver pan events without a prior pickup (an ordinary scroll), and
+ * without this gate such a pan could hit-test and fire a real mutation.
+ */
+export function createNoteDragCallbacks(deps: {
+  noteId: string;
+  registry: DropTargetRegistry;
+  feedback: DragFeedback;
+  animation: DragAnimationControls;
+  session: DragSession;
+  resolveTargetType(targetId: string): TargetType;
+  onDrop(targetId: string, targetType: Exclude<TargetType, null>): Promise<void>;
+  setDragging(id: string | null): void;
+  setHovered(id: string | null): void;
+}): DraggableCallbacks {
+  const { noteId, registry, feedback, animation, session } = deps;
+  const isPickedUp = () => session.pickedUpId === noteId;
+  // The dragged card is itself a registered target (other notes can land on
+  // it), so it must never count as a hit for its own drag.
+  const hitTest = (point: { x: number; y: number }) => {
+    const hit = registry.hitTest(point);
+    return hit === noteId ? null : hit;
+  };
+  const end = () => {
+    animation.reset();
+    session.pickedUpId = null;
+    session.lastHoveredId = null;
+    deps.setDragging(null);
+    deps.setHovered(null);
+  };
+
+  return {
+    onPickUp: () => {
+      registry.remeasureAll();
+      session.pickedUpId = noteId;
+      session.lastHoveredId = null;
+      deps.setDragging(noteId);
+      feedback.pickup();
+      animation.playPickUp();
+    },
+    onMove: (_id, point, translation) => {
+      if (!isPickedUp()) return;
+      // point (window-absolute) drives hit-testing against the registry's
+      // window-absolute rects; translation (gesture-start-relative) drives
+      // the card's own transform.
+      animation.playMove(translation);
+      const hit = hitTest(point);
+      if (hit !== null && hit !== session.lastHoveredId) feedback.targetEntered();
+      session.lastHoveredId = hit;
+      deps.setHovered(hit);
+    },
+    onDrop: async (_id, point, translation) => {
+      if (!isPickedUp()) return;
+      const targetId = hitTest(point);
+      const targetType = targetId ? deps.resolveTargetType(targetId) : null;
+      if (targetId && targetType) {
+        if (targetType === 'delete') feedback.deleteSuccess(); else feedback.dropSuccess();
+        await animation.playDropSuccess(translation);
+        await deps.onDrop(targetId, targetType);
+      } else {
+        await animation.playCancel();
+      }
+      end();
+    },
+    onCancel: async () => {
+      if (!isPickedUp()) return;
+      await animation.playCancel();
+      end();
+    },
+  };
+}
+
 export function useNoteDrag(context: {
   db: OpSqliteDb;
   notesStore: ReturnType<typeof createNotesStore>;
@@ -60,7 +143,7 @@ export function useNoteDrag(context: {
   const registry = useRef(createDropTargetRegistry()).current;
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [hoveredTargetId, setHoveredTargetId] = useState<string | null>(null);
-  const lastHoveredRef = useRef<string | null>(null);
+  const session = useRef<DragSession>({ pickedUpId: null, lastHoveredId: null }).current;
   const animation = useDragAnimation();
 
   const fns: DropResolutionFns = {
@@ -88,6 +171,7 @@ export function useNoteDrag(context: {
   // hook return value.
   const registerTarget = useCallback((id: string, rect: Rect) => { registry.register(id, rect); }, [registry]);
   const unregisterTarget = useCallback((id: string) => { registry.unregister(id); }, [registry]);
+  const trackTarget = useCallback((id: string, measure: TargetMeasurer) => { registry.track(id, measure); }, [registry]);
 
   function targetTypeFor(id: string): TargetType {
     if (id === 'delete-zone') return 'delete';
@@ -101,45 +185,15 @@ export function useNoteDrag(context: {
   }
 
   function useDragForNote(noteId: string, measureOrigin: () => Rect, idToType: (id: string) => TargetType) {
-    return useDraggable(noteId, measureOrigin, {
-      onPickUp: () => { setDraggingId(noteId); feedback.pickup(); animation.playPickUp(); },
-      onMove: (_id, point, translation) => {
-        // point (window-absolute) drives hit-testing against
-        // dropTargetRegistry's window-absolute rects; translation (RNGH's
-        // own gesture-start-relative delta) drives the card's own
-        // transform -- translateX/Y offsets a view from ITS layout
-        // position, not from the window origin, so feeding it the
-        // absolute point made the card jump away from the finger.
-        animation.playMove(translation);
-        const hit = registry.hitTest(point);
-        if (hit !== null && hit !== lastHoveredRef.current) feedback.targetEntered();
-        lastHoveredRef.current = hit;
-        setHoveredTargetId(hit);
-      },
-      onDrop: async (_id, point, translation) => {
-        const targetId = registry.hitTest(point);
-        const targetType = targetId ? (idToType(targetId) ?? targetTypeFor(targetId)) : null;
-        if (targetId && targetType) {
-          if (targetType === 'delete') feedback.deleteSuccess(); else feedback.dropSuccess();
-          await animation.playDropSuccess(translation);
-          await resolveDrop({ screen: context.screen, draggedId: noteId, targetId, targetType }, fns);
-        } else {
-          await animation.playCancel();
-        }
-        animation.reset();
-        setDraggingId(null);
-        setHoveredTargetId(null);
-        lastHoveredRef.current = null;
-      },
-      onCancel: async () => {
-        await animation.playCancel();
-        animation.reset();
-        setDraggingId(null);
-        setHoveredTargetId(null);
-        lastHoveredRef.current = null;
-      },
-    });
+    return useDraggable(noteId, measureOrigin, createNoteDragCallbacks({
+      noteId, registry, feedback, animation, session,
+      resolveTargetType: (id) => idToType(id) ?? targetTypeFor(id),
+      onDrop: (targetId, targetType) =>
+        resolveDrop({ screen: context.screen, draggedId: noteId, targetId, targetType }, fns),
+      setDragging: setDraggingId,
+      setHovered: setHoveredTargetId,
+    }));
   }
 
-  return { draggingId, hoveredTargetId, animation, registerTarget, unregisterTarget, useDragForNote };
+  return { draggingId, hoveredTargetId, animation, registerTarget, trackTarget, unregisterTarget, useDragForNote };
 }

@@ -96,6 +96,26 @@ describe('NotesScreen: Classes navigation and merged feed', () => {
     expect(notesStore.getState().loadNotes).toHaveBeenLastCalledWith({ classId: null, sort: 'date-desc' });
   });
 
+  it('when the open class stops existing (auto-dissolved after its second-to-last note left), the screen returns to root', async () => {
+    const { notesStore, classesStore } = stores([], [klass()]);
+
+    let tree!: TestRenderer.ReactTestRenderer;
+    await act(async () => {
+      tree = TestRenderer.create(
+        <GestureHandlerRootView>
+          <NotesScreen store={notesStore as never} classesStore={classesStore as never} db={{} as never} palette={getThemePalette('light')} />
+        </GestureHandlerRootView>,
+      );
+    });
+    await act(async () => tree.root.findByProps({ testID: 'class-c1' }).props.onPress());
+    expect(tree.root.findAllByProps({ testID: 'class-back' }).length).toBeGreaterThan(0);
+
+    await act(async () => classesStore.setState({ classes: [] }));
+
+    expect(tree.root.findAllByProps({ testID: 'class-back' })).toHaveLength(0);
+    expect(notesStore.getState().loadNotes).toHaveBeenLastCalledWith({ classId: null, sort: 'date-desc' });
+  });
+
   it('tapping the class name in class view enters rename mode, saved on submit', async () => {
     const { notesStore, classesStore } = stores([], [klass()]);
 

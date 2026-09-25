@@ -41,4 +41,30 @@ describe('dropTargetRegistry', () => {
 
     expect(registry.hitTest({ x: 75, y: 75 })).toBe('b');
   });
+
+  it('remeasureAll refreshes tracked targets, so a drop after scrolling hits the card now under the finger', () => {
+    const registry = createDropTargetRegistry();
+    let scrollOffset = 0;
+    registry.track('a', done => done({ x: 0, y: 0 - scrollOffset, width: 100, height: 100 }));
+    registry.track('b', done => done({ x: 0, y: 100 - scrollOffset, width: 100, height: 100 }));
+
+    scrollOffset = 100; // the list scrolled up one card; no onLayout fires on scroll
+    expect(registry.hitTest({ x: 50, y: 50 })).toBe('a'); // stale: 'b' is actually there now
+
+    registry.remeasureAll();
+    expect(registry.hitTest({ x: 50, y: 50 })).toBe('b');
+  });
+
+  it('unregister also stops re-measuring a tracked target', () => {
+    const registry = createDropTargetRegistry();
+    const measure = jest.fn((done: (rect: { x: number; y: number; width: number; height: number }) => void) =>
+      done({ x: 0, y: 0, width: 100, height: 100 }));
+    registry.track('a', measure);
+    registry.unregister('a');
+    measure.mockClear();
+
+    registry.remeasureAll();
+    expect(measure).not.toHaveBeenCalled();
+    expect(registry.hitTest({ x: 50, y: 50 })).toBeNull();
+  });
 });

@@ -25,7 +25,12 @@ export function useDraggable(id: string, measureOrigin: () => Rect, callbacks: D
       callbacks.onPickUp(id, measureOrigin());
     });
 
+  // activateAfterLongPress keeps the pan from activating on an ordinary
+  // scroll: until the long-press has elapsed the pan can't claim the touch,
+  // so the parent list keeps scrolling. useNoteDrag's pickup gate is the
+  // second line of defence if a pan event arrives without a pickup anyway.
   const pan = Gesture.Pan()
+    .activateAfterLongPress(LONG_PRESS_MIN_DURATION_MS)
     .onUpdate((event) => {
       callbacks.onMove(
         id,
@@ -46,12 +51,8 @@ export function useDraggable(id: string, measureOrigin: () => Rect, callbacks: D
       if (!success) callbacks.onCancel(id);
     });
 
-  // The pan only starts translating the card once the long-press has
-  // already activated -- Simultaneous lets both gestures share the same
-  // touch stream, and requiring the long-press to activate first (via
-  // manualActivation is not needed here since Pan alone, before
-  // long-press fires, never drives onMove because nothing has called
-  // onPickUp yet to tell useNoteDrag to enter "dragging") is what keeps
-  // an ordinary tap or scroll from ever reaching onMove/onDrop.
+  // Simultaneous lets the long-press (pickup) and the pan (move/drop) share
+  // one touch stream; the pan itself can't activate before the long-press
+  // duration (see activateAfterLongPress above).
   return Gesture.Simultaneous(longPress, pan);
 }
