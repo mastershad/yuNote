@@ -113,10 +113,11 @@ yuNote — простое и приватное место для заметок
 |---|---|
 | Иконка приложения | 512×512 PNG, 32-бит с альфа-каналом — готово: `assets/branding/play-store-icon-512.png` |
 | Feature graphic | 1024×500 PNG/JPG, без прозрачности — готово: `assets/branding/feature-graphic-en.png` (en-US) и `feature-graphic-ru.png` (ru-RU); пересобрать — `python assets/branding/render_feature_graphic.py .` |
-| Скриншоты телефона | минимум 2, JPEG/24-бит PNG, 9:16, 320–3840 px по короткой стороне |
+| Скриншоты телефона | 2–8 штук, JPEG/24-бит PNG, стороны 320–3840 px, длинная не больше двух коротких — готово: по 5 штук в `assets/store-screenshots/en-US/` и `ru-RU/` (1546×3090) |
 
-Скриншоты — с реального устройства, отдельно для en-US и ru-RU (переключить
-язык телефона, данные без личной информации).
+Скриншоты сняты на реальном телефоне с отдельной копии приложения с
+выдуманными данными, без рекламы (release без unit ID). В Play загружать по
+порядку номеров в имени файла. Как переснять — `scripts/screenshots/README.md`.
 
 ## Data safety (версия 1)
 
@@ -191,7 +192,7 @@ App activity → User-generated content (текст заметок и списк
 - [ ] Опубликовать политику конфиденциальности по публичному URL
 - [x] Иконка 512×512 (`assets/branding/play-store-icon-512.png`)
 - [x] Feature graphic 1024×500 (`assets/branding/feature-graphic-en.png`, `feature-graphic-ru.png`)
-- [ ] Скриншоты en-US и ru-RU
+- [x] Скриншоты en-US и ru-RU (`assets/store-screenshots/`)
 - [ ] Data safety, Ads, Advertising ID, App access, Target audience, Content rating
 - [ ] Всё из раздела «Реклама и покупка» в `docs/RELEASE.md`
 - [ ] Настроить App signing со своим ключом (`docs/RELEASE.md`)

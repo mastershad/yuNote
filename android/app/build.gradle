@@ -139,6 +139,14 @@ android {
             // debug cert so local `assembleRelease` stays IPC-compatible with Key
             // Fob dev builds.
             signingConfig hasProdSigning ? signingConfigs.release : signingConfigs.debug
+            if (project.hasProperty('yunoteScreenshots')) {
+                // Store-screenshot copy (scripts/screenshots/README.md): its own
+                // package next to the real app, so demo data never touches real
+                // notes; debuggable so the demo database can be pushed via run-as.
+                applicationIdSuffix ".shots"
+                debuggable true
+                signingConfig signingConfigs.debug
+            }
             minifyEnabled enableProguardInReleaseBuilds
             proguardFiles getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro"
         }
