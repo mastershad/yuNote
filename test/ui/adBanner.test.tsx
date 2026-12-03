@@ -154,4 +154,17 @@ describe('AdBanner', () => {
     expect(texts(await renderLoaded(fakeStore({ purchasePending: true })))).toContain(en['ads.purchasePending']);
     expect(texts(await renderLoaded(fakeStore({ lastError: 'purchase-failed' })))).toContain(en['ads.purchaseFailed']);
   });
+
+  it('gives a purchase message its own untruncated line above the links', async () => {
+    const tree = await renderLoaded(fakeStore({ lastError: 'purchase-failed', privacyOptionsRequired: true }));
+    const [status] = byTestId(tree, 'ad-status');
+    expect(status.props.children).toBe(en['ads.purchaseFailed']);
+    expect(status.props.numberOfLines).toBeUndefined();
+    const [links] = byTestId(tree, 'ad-links');
+    expect(links.findAll(node => node.props.testID === 'ad-status')).toHaveLength(0);
+  });
+
+  it('takes no line for the status when there is no message', async () => {
+    expect(byTestId(await renderLoaded(), 'ad-status')).toHaveLength(0);
+  });
 });
