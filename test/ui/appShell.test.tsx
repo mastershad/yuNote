@@ -1,7 +1,7 @@
 import React from 'react';
 import { create } from 'zustand';
 import TestRenderer, { act } from 'react-test-renderer';
-import { AppState } from 'react-native';
+import { AppState, StyleSheet } from 'react-native';
 import App from '../../App';
 import type { AppStores } from '../../src/app/stores';
 
@@ -63,6 +63,27 @@ describe('App shell', () => {
     });
 
     expect(tree.root.findByProps({ testID: 'lists-screen' })).toBeTruthy();
+  });
+
+  it('gives every tab pill a background from the first render', async () => {
+    // Android (Fabric) drops borderRadius on a background added after mount:
+    // a pill that only gets its colour when selected renders square.
+    let tree!: TestRenderer.ReactTestRenderer;
+    await act(async () => {
+      tree = TestRenderer.create(<App bootstrap={async () => fakeStores()} />);
+    });
+    const pillBackground = (id: string) =>
+      StyleSheet.flatten(tree.root.findAll(node => node.props.testID === id)[0].props.style).backgroundColor;
+
+    expect(pillBackground('tab-lists-icon')).toBe('transparent');
+    const selected = pillBackground('tab-notes-icon');
+    expect(selected).not.toBe('transparent');
+
+    await act(async () => {
+      tree.root.findAll(node => node.props.testID === 'tab-lists')[0].props.onPress();
+    });
+    expect(pillBackground('tab-lists-icon')).toBe(selected);
+    expect(pillBackground('tab-notes-icon')).toBe('transparent');
   });
 
   it('offers retry when local storage initialization fails', async () => {

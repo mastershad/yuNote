@@ -179,7 +179,12 @@ function TabButton(props: {
       testID={props.testID}
       onPress={props.onPress}
       style={stylesBase.tabButton}>
-      <View style={[stylesBase.tabIcon, props.selected && { backgroundColor: props.palette.accentSoft }]}>
+      {/* Always a background (transparent when unselected): Android drops
+          borderRadius on a background added after mount, so the pill of a
+          tab selected later would render square. */}
+      <View
+        testID={`${props.testID}-icon`}
+        style={[stylesBase.tabIcon, { backgroundColor: props.selected ? props.palette.accentSoft : 'transparent' }]}>
         <Text style={{ color: props.selected ? props.palette.accent : props.palette.mutedText, fontSize: 22 }}>
           {props.symbol}
         </Text>
