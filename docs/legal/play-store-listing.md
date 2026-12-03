@@ -111,7 +111,7 @@ yuNote — простое и приватное место для заметок
 
 | Актив | Требование |
 |---|---|
-| Иконка приложения | 512×512 PNG, 32-бит с альфа-каналом |
+| Иконка приложения | 512×512 PNG, 32-бит с альфа-каналом — готово: `assets/branding/play-store-icon-512.png` |
 | Feature graphic | 1024×500 PNG/JPG, без прозрачности |
 | Скриншоты телефона | минимум 2, JPEG/24-бит PNG, 9:16, 320–3840 px по короткой стороне |
 
@@ -189,7 +189,8 @@ App activity → User-generated content (текст заметок и списк
 
 - [ ] Подставить `[КОНТАКТНЫЙ EMAIL]` и `[URL ПОЛИТИКИ КОНФИДЕНЦИАЛЬНОСТИ]`
 - [ ] Опубликовать политику конфиденциальности по публичному URL
-- [ ] Иконка 512×512, feature graphic 1024×500, скриншоты en-US и ru-RU
+- [x] Иконка 512×512 (`assets/branding/play-store-icon-512.png`)
+- [ ] Feature graphic 1024×500, скриншоты en-US и ru-RU
 - [ ] Data safety, Ads, Advertising ID, App access, Target audience, Content rating
 - [ ] Всё из раздела «Реклама и покупка» в `docs/RELEASE.md`
 - [ ] Настроить App signing со своим ключом (`docs/RELEASE.md`)
