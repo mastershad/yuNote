@@ -14,6 +14,11 @@ export const lv: Record<keyof typeof en, string> = {
   'app.tabNotes': 'Piezīmes',
   'app.tabLists': 'Saraksti',
 
+  'ads.removeAds': 'Noņemt reklāmas',
+  'ads.privacySettings': 'Privātuma iestatījumi',
+  'ads.purchasePending': 'Maksājums gaida apstiprinājumu…',
+  'ads.purchaseFailed': 'Pirkums neizdevās',
+
   'notes.title': 'Piezīmes',
   'notes.subtitle': 'Jūsu domas vienmēr pa rokai.',
   'notes.emptyTitle': 'Šeit parādīsies jūsu piezīmes',

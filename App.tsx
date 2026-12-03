@@ -16,6 +16,7 @@ import { NotesScreen } from './src/ui/NotesScreen';
 import { ListsScreen } from './src/ui/ListsScreen';
 import { getThemePalette, type ThemePalette } from './src/ui/theme';
 import { LocaleProvider, useTranslation } from './src/i18n';
+import { AdBanner } from './src/monetization/AdBanner';
 
 type Tab = 'notes' | 'lists';
 
@@ -65,6 +66,9 @@ function AppShell({ bootstrap = createAppStores }: AppProps) {
         if (active) {
           setStores(value);
           value.requestSync();
+          value.monetization.getState().start().catch(() => {
+            // Ads and billing are optional; the notes app works without them.
+          });
         } else {
           value.close();
         }
@@ -94,6 +98,9 @@ function AppShell({ bootstrap = createAppStores }: AppProps) {
         // The next explicit screen action will retry; keep the current local view usable.
       });
       stores.requestSync();
+      stores.monetization.getState().refresh().catch(() => {
+        // Keep the cached entitlement; the next foreground return retries.
+      });
     });
     return () => subscription.remove();
   }, [stores]);
@@ -131,6 +138,7 @@ function AppShell({ bootstrap = createAppStores }: AppProps) {
                 <ListsScreen store={stores.lists} palette={palette} />
               )}
             </View>
+            <AdBanner store={stores.monetization} palette={palette} />
             <View style={styles.tabBar}>
               <TabButton
                 label={t('app.tabNotes')}

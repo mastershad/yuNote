@@ -14,6 +14,11 @@ export const cs: Record<keyof typeof en, string> = {
   'app.tabNotes': 'Poznámky',
   'app.tabLists': 'Seznamy',
 
+  'ads.removeAds': 'Odstranit reklamy',
+  'ads.privacySettings': 'Nastavení soukromí',
+  'ads.purchasePending': 'Platba čeká na potvrzení…',
+  'ads.purchaseFailed': 'Nákup se nezdařil',
+
   'notes.title': 'Poznámky',
   'notes.subtitle': 'Vaše myšlenky vždy po ruce.',
   'notes.emptyTitle': 'Tady se objeví vaše poznámky',

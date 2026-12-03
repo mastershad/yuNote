@@ -14,6 +14,11 @@ export const hr: Record<keyof typeof en, string> = {
   'app.tabNotes': 'Bilješke',
   'app.tabLists': 'Popisi',
 
+  'ads.removeAds': 'Ukloni oglase',
+  'ads.privacySettings': 'Postavke privatnosti',
+  'ads.purchasePending': 'Plaćanje na čekanju…',
+  'ads.purchaseFailed': 'Kupnja nije uspjela',
+
   'notes.title': 'Bilješke',
   'notes.subtitle': 'Vaše misli uvijek pri ruci.',
   'notes.emptyTitle': 'Ovdje će se pojaviti bilješke',

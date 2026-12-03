@@ -3,17 +3,24 @@ import { createNotesStore } from '../state/notesStore';
 import { createListsStore } from '../state/listsStore';
 import { createClassesStore } from '../state/classesStore';
 import {createInstallationSync,type InstallationSync} from '../sync/installationSync';
+import { createMonetizationStore } from '../monetization/monetizationStore';
+import { createPlayBillingAdapter, type BillingAdapter } from '../monetization/billing';
+import { createGoogleAdsAdapter, type AdsAdapter } from '../monetization/ads';
 
 export interface AppStores {
   db: Awaited<ReturnType<typeof openMigratedDatabase>>;
   notes: ReturnType<typeof createNotesStore>;
   lists: ReturnType<typeof createListsStore>;
   classes: ReturnType<typeof createClassesStore>;
+  monetization: ReturnType<typeof createMonetizationStore>;
   requestSync():void;
   close(): void;
 }
 
-export async function createAppStores(options:{installationSyncFactory?:(db:Awaited<ReturnType<typeof openMigratedDatabase>>)=>InstallationSync}={}): Promise<AppStores> {
+export async function createAppStores(options:{
+  installationSyncFactory?:(db:Awaited<ReturnType<typeof openMigratedDatabase>>)=>InstallationSync;
+  monetizationDeps?:{ billing: BillingAdapter; ads: AdsAdapter };
+}={}): Promise<AppStores> {
   const db = await openMigratedDatabase({
     name: 'yunote.sqlite',
     location: 'default',
@@ -23,12 +30,19 @@ export async function createAppStores(options:{installationSyncFactory?:(db:Awai
   const notes = createNotesStore(db,requestSync);
   const lists = createListsStore(db,requestSync);
   const classes = createClassesStore(db);
+  const monetization = createMonetizationStore({
+    db,
+    billing: options.monetizationDeps?.billing ?? createPlayBillingAdapter(),
+    ads: options.monetizationDeps?.ads ?? createGoogleAdsAdapter(),
+  });
 
   try {
     await Promise.all([
       notes.getState().loadNotes({ classId: null, sort: 'date-desc' }),
       lists.getState().loadLists(),
       classes.getState().loadClasses(),
+      // Before the first frame, so someone who bought "Remove ads" never sees a banner flash.
+      monetization.getState().loadCached(),
     ]);
   } catch (error) {
     db.close();
@@ -40,7 +54,11 @@ export async function createAppStores(options:{installationSyncFactory?:(db:Awai
     notes,
     lists,
     classes,
+    monetization,
     requestSync,
-    close: () => db.close(),
+    close: () => {
+      monetization.getState().stop();
+      db.close();
+    },
   };
 }

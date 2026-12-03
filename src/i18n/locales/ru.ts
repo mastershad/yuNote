@@ -14,6 +14,11 @@ export const ru: Record<keyof typeof en, string> = {
   'app.tabNotes': 'Заметки',
   'app.tabLists': 'Списки',
 
+  'ads.removeAds': 'Убрать рекламу',
+  'ads.privacySettings': 'Настройки конфиденциальности',
+  'ads.purchasePending': 'Оплата ожидает подтверждения…',
+  'ads.purchaseFailed': 'Покупка не прошла',
+
   'notes.title': 'Заметки',
   'notes.subtitle': 'Ваши мысли всегда рядом.',
   'notes.emptyTitle': 'Здесь появятся заметки',

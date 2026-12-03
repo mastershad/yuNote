@@ -20,6 +20,11 @@ export const en = {
   'app.tabNotes': 'Notes',
   'app.tabLists': 'Lists',
 
+  'ads.removeAds': 'Remove ads',
+  'ads.privacySettings': 'Privacy settings',
+  'ads.purchasePending': 'Payment pending…',
+  'ads.purchaseFailed': "Purchase didn't go through",
+
   'notes.title': 'Notes',
   'notes.subtitle': 'Your thoughts, always at hand.',
   'notes.emptyTitle': 'Your notes will appear here',

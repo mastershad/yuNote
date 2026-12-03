@@ -14,6 +14,11 @@ export const it: Record<keyof typeof en, string> = {
   'app.tabNotes': 'Note',
   'app.tabLists': 'Liste',
 
+  'ads.removeAds': 'Rimuovi pubblicità',
+  'ads.privacySettings': 'Impostazioni privacy',
+  'ads.purchasePending': 'Pagamento in attesa…',
+  'ads.purchaseFailed': 'Acquisto non riuscito',
+
   'notes.title': 'Note',
   'notes.subtitle': 'I tuoi pensieri, sempre a portata di mano.',
   'notes.emptyTitle': 'Qui compariranno le tue note',

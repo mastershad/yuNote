@@ -42,7 +42,21 @@ function fakeStores(): AppStores {
     deleteClass: jest.fn(),
     renameClass: jest.fn(),
   }));
-  return { notes, lists, classes, requestSync: jest.fn(), close: jest.fn() } as unknown as AppStores;
+  const monetization = create(() => ({
+    adsRemoved: false,
+    purchasePending: false,
+    buying: false,
+    canRequestAds: false,
+    privacyOptionsRequired: false,
+    lastError: null,
+    loadCached: jest.fn().mockResolvedValue(undefined),
+    start: jest.fn().mockResolvedValue(undefined),
+    refresh: jest.fn().mockResolvedValue(undefined),
+    buyRemoveAds: jest.fn(),
+    showPrivacyOptions: jest.fn(),
+    stop: jest.fn(),
+  }));
+  return { notes, lists, classes, monetization, requestSync: jest.fn(), close: jest.fn() } as unknown as AppStores;
 }
 
 function visibleText(tree: TestRenderer.ReactTestRenderer): string[] {

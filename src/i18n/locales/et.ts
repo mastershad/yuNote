@@ -14,6 +14,11 @@ export const et: Record<keyof typeof en, string> = {
   'app.tabNotes': 'Märkmed',
   'app.tabLists': 'Loendid',
 
+  'ads.removeAds': 'Eemalda reklaamid',
+  'ads.privacySettings': 'Privaatsusseaded',
+  'ads.purchasePending': 'Makse ootel…',
+  'ads.purchaseFailed': 'Ost ebaõnnestus',
+
   'notes.title': 'Märkmed',
   'notes.subtitle': 'Sinu mõtted alati käepärast.',
   'notes.emptyTitle': 'Siia ilmuvad sinu märkmed',
