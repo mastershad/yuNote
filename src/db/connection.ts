@@ -249,6 +249,19 @@ const migrations: Migration[] = [
       END`);
     },
   },
+  {
+    version: 7,
+    up: async (db) => {
+      // Device-local app state (e.g. the cached remove-ads entitlement). Not
+      // part of the mutation journal and never synced: the source of truth
+      // for purchases is Google Play, this is only a cache for offline starts.
+      await db.execute(`CREATE TABLE app_settings (
+        key TEXT PRIMARY KEY,
+        value TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      )`);
+    },
+  },
 ];
 
 export async function openMigratedDatabase(options: { name: string; location: string }): Promise<OpSqliteDb> {
