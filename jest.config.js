@@ -14,6 +14,7 @@ module.exports = {
   moduleNameMapper: {
     '^react-native-localize$': '<rootDir>/__mocks__/react-native-localize.js',
     '^react-native-iap$': '<rootDir>/__mocks__/react-native-iap.js',
+    '^react-native-google-mobile-ads$': '<rootDir>/__mocks__/react-native-google-mobile-ads.js',
   },
   // @react-native/jest-preset's custom test environment (jest/react-native-env.js)
   // hard-codes `customExportConditions` as a class field, so a top-level
