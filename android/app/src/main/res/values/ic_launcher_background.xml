@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Average edge colour of assets/branding/yunote-icon-source.png, so the
+         adaptive icon's background meets the artwork without a visible seam. -->
+    <color name="ic_launcher_background">#16212F</color>
+</resources>
