@@ -64,7 +64,7 @@ function AdSlot(props: { store: Store; palette: ThemePalette; unitId: string }) 
   return (
     <View style={loaded ? styles.container : undefined}>
       {loaded ? (
-        <View style={styles.strip}>
+        <View testID="ad-strip" style={styles.strip}>
           <Text style={styles.status} numberOfLines={1}>
             {purchasePending ? t('ads.purchasePending') : lastError ? t('ads.purchaseFailed') : ''}
           </Text>
@@ -116,8 +116,9 @@ function createStyles(p: ThemePalette) {
       paddingBottom: 8,
       marginBottom: 12,
     },
-    // marginBottom keeps the links' touch area clear of the ad below.
-    strip: { flexDirection: 'row', alignItems: 'center', gap: 16, paddingHorizontal: 16, paddingTop: 6, marginBottom: 12 },
+    // marginBottom keeps the links well clear of the ad below: on device a tap
+    // on "Remove ads" 12dp above the ad once registered as an ad click.
+    strip: { flexDirection: 'row', alignItems: 'center', gap: 16, paddingHorizontal: 16, paddingTop: 6, marginBottom: 32 },
     status: { flex: 1, color: p.mutedText, fontSize: 13 },
     link: { color: p.accent, fontSize: 13, fontWeight: '700' },
     disabled: { color: p.mutedText },

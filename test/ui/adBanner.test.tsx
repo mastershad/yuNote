@@ -129,6 +129,12 @@ describe('AdBanner', () => {
     expect(tree.root.findByProps({ testID: 'privacy-options' }).props.hitSlop).toMatchObject({ bottom: 0 });
   });
 
+  it('keeps the links at least 32dp above the ad', async () => {
+    const tree = await renderLoaded();
+    const [strip] = byTestId(tree, 'ad-strip');
+    expect(StyleSheet.flatten(strip.props.style).marginBottom).toBeGreaterThanOrEqual(32);
+  });
+
   it('remove ads calls buyRemoveAds', async () => {
     const store = fakeStore();
     const tree = await renderLoaded(store);
