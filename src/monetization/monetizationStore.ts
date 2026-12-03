@@ -32,9 +32,12 @@ export function createMonetizationStore(deps: {
   db: OpSqliteDb;
   billing: BillingAdapter;
   ads: AdsAdapter;
+  /** False when this build has no ad unit (release before the AdMob id is set): no consent form, no SDK. */
+  adsAvailable?: boolean;
   now?: () => string;
 }): UseBoundStore<StoreApi<MonetizationState>> {
   const { db, billing, ads } = deps;
+  const adsAvailable = deps.adsAvailable ?? true;
   const now = deps.now ?? (() => new Date().toISOString());
   let unsubscribers: Array<() => void> = [];
   let adsStarted: Promise<void> | null = null;
@@ -58,19 +61,25 @@ export function createMonetizationStore(deps: {
       }
     };
 
-    // Consent and the Mobile Ads SDK start at most once per app run, and only
-    // for users who have not removed ads.
+    // Consent and the Mobile Ads SDK start once per app run, only for users
+    // who have not removed ads. Until that succeeds (offline start, UMP error,
+    // consent not given yet) every refresh — i.e. every foreground — retries.
     const ensureAds = () => {
-      if (get().adsRemoved || adsStarted) return adsStarted ?? Promise.resolve();
+      if (!adsAvailable || get().adsRemoved) return Promise.resolve();
+      if (adsStarted) return adsStarted;
       adsStarted = (async () => {
         try {
           const consent = await ads.gatherConsent();
           set({ privacyOptionsRequired: consent.privacyOptionsRequired });
-          if (!consent.canRequestAds) return;
+          if (!consent.canRequestAds) {
+            adsStarted = null;
+            return;
+          }
           await ads.initialize();
           set({ canRequestAds: true });
         } catch {
           set({ canRequestAds: false });
+          adsStarted = null;
         }
       })();
       return adsStarted;
@@ -116,8 +125,8 @@ export function createMonetizationStore(deps: {
         } catch {
           /* Play Billing unavailable: refresh below falls back to the cache. */
         }
+        // refresh() also starts consent and the ads SDK when ads are not removed.
         await get().refresh();
-        await ensureAds();
       },
 
       async refresh() {

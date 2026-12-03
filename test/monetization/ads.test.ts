@@ -50,6 +50,17 @@ describe('createGoogleAdsAdapter', () => {
     expect(await createGoogleAdsAdapter().gatherConsent()).toEqual({ canRequestAds: true, privacyOptionsRequired: false });
   });
 
+  it('falls back to the cached consent info when the update fails', async () => {
+    (AdsConsent.gatherConsent as jest.Mock).mockRejectedValueOnce(new Error('offline'));
+    (AdsConsent.getConsentInfo as jest.Mock).mockResolvedValueOnce({
+      status: 'OBTAINED',
+      canRequestAds: true,
+      isConsentFormAvailable: true,
+      privacyOptionsRequirementStatus: 'REQUIRED',
+    });
+    expect(await createGoogleAdsAdapter().gatherConsent()).toEqual({ canRequestAds: true, privacyOptionsRequired: true });
+  });
+
   it('opens the privacy options form', async () => {
     await createGoogleAdsAdapter().showPrivacyOptions();
     expect(AdsConsent.showPrivacyOptionsForm).toHaveBeenCalledTimes(1);

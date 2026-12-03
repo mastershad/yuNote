@@ -21,7 +21,14 @@ export interface AdsAdapter {
 export function createGoogleAdsAdapter(): AdsAdapter {
   return {
     async gatherConsent() {
-      const info = await AdsConsent.gatherConsent();
+      let info;
+      try {
+        info = await AdsConsent.gatherConsent();
+      } catch {
+        // The info update needs the network (in every region). Consent from an
+        // earlier session is cached by UMP, so fall back to it, per Google's guidance.
+        info = await AdsConsent.getConsentInfo();
+      }
       return {
         canRequestAds: info.canRequestAds,
         privacyOptionsRequired:

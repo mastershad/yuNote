@@ -70,8 +70,8 @@ describe('monetization store', () => {
     }
   });
 
-  function make(billing = fakeBilling().billing, ads = fakeAds()) {
-    return createMonetizationStore({ db, billing, ads, now: () => NOW });
+  function make(billing = fakeBilling().billing, ads = fakeAds(), adsAvailable = true) {
+    return createMonetizationStore({ db, billing, ads, adsAvailable, now: () => NOW });
   }
 
   it('loadCached reads the stored flag', async () => {
@@ -217,6 +217,37 @@ describe('monetization store', () => {
     ads.initialize.mockRejectedValue(new Error('init failed'));
     const store = make(fakeBilling().billing, ads);
     await expect(store.getState().start()).resolves.toBeUndefined();
+    expect(store.getState().canRequestAds).toBe(false);
+  });
+
+  it('retries consent on the next refresh after a failure', async () => {
+    const ads = fakeAds();
+    ads.gatherConsent.mockRejectedValueOnce(new Error('offline'));
+    const store = make(fakeBilling().billing, ads);
+    await store.getState().start();
+    expect(ads.initialize).not.toHaveBeenCalled();
+    await store.getState().refresh();
+    expect(ads.gatherConsent).toHaveBeenCalledTimes(2);
+    expect(ads.initialize).toHaveBeenCalledTimes(1);
+    expect(store.getState().canRequestAds).toBe(true);
+  });
+
+  it('starts the ads SDK only once after it succeeded', async () => {
+    const ads = fakeAds();
+    const store = make(fakeBilling().billing, ads);
+    await store.getState().start();
+    await store.getState().refresh();
+    expect(ads.gatherConsent).toHaveBeenCalledTimes(1);
+    expect(ads.initialize).toHaveBeenCalledTimes(1);
+  });
+
+  it('skips consent and the ads SDK when no ad unit is configured', async () => {
+    const ads = fakeAds();
+    const store = make(fakeBilling().billing, ads, false);
+    await store.getState().start();
+    await store.getState().refresh();
+    expect(ads.gatherConsent).not.toHaveBeenCalled();
+    expect(ads.initialize).not.toHaveBeenCalled();
     expect(store.getState().canRequestAds).toBe(false);
   });
 

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Keyboard } from 'react-native';
+import { AppState, Keyboard, StyleSheet } from 'react-native';
 import { create } from 'zustand';
 import TestRenderer, { act } from 'react-test-renderer';
 import { BannerAd } from 'react-native-google-mobile-ads';
@@ -33,6 +33,7 @@ function fakeStore(overrides: Partial<MonetizationState> = {}) {
 }
 
 const keyboardHandlers: Record<string, () => void> = {};
+let appStateHandlers: Array<(state: string) => void> = [];
 
 beforeEach(() => {
   mockedGetLocales.mockReturnValue([{ languageCode: 'en', countryCode: 'US', languageTag: 'en-US', isRTL: false }]);
@@ -40,6 +41,11 @@ beforeEach(() => {
     keyboardHandlers[event] = handler;
     return { remove: jest.fn() };
   }) as unknown as typeof Keyboard.addListener);
+  appStateHandlers = [];
+  jest.spyOn(AppState, 'addEventListener').mockImplementation(((_type: string, handler: (state: string) => void) => {
+    appStateHandlers.push(handler);
+    return { remove: jest.fn() };
+  }) as unknown as typeof AppState.addEventListener);
 });
 
 afterEach(() => {
@@ -62,12 +68,31 @@ const byTestId = (tree: TestRenderer.ReactTestRenderer, testID: string) =>
 const texts = (tree: TestRenderer.ReactTestRenderer) =>
   tree.root.findAll(node => (node.type as unknown) === 'Text').map(node => node.props.children);
 
+async function loadAd(tree: TestRenderer.ReactTestRenderer) {
+  await act(async () => tree.root.findByType(BannerAd).props.onAdLoaded({ width: 360, height: 90 }));
+}
+
+async function renderLoaded(store = fakeStore()) {
+  const tree = await render(store);
+  await loadAd(tree);
+  return tree;
+}
+
 describe('AdBanner', () => {
-  it('renders the strip and banner when ads are allowed', async () => {
+  it('requests the large anchored banner while taking no space before it loads', async () => {
     const tree = await render();
+    expect(tree.root.findByType(BannerAd).props.size).toBe('LARGE_ANCHORED_ADAPTIVE_BANNER');
+    expect(byTestId(tree, 'remove-ads')).toHaveLength(0);
+    const outer = StyleSheet.flatten((tree.toJSON() as TestRenderer.ReactTestRendererJSON).props.style) ?? {};
+    expect(outer).not.toHaveProperty('paddingBottom');
+    expect(outer).not.toHaveProperty('marginBottom');
+    expect(outer).not.toHaveProperty('borderTopWidth');
+  });
+
+  it('shows the strip once the ad has loaded', async () => {
+    const tree = await renderLoaded();
     expect(byTestId(tree, 'ad-banner')).toHaveLength(1);
     expect(byTestId(tree, 'remove-ads')).toHaveLength(1);
-    expect(tree.root.findByType(BannerAd).props.size).toBe('LARGE_ANCHORED_ADAPTIVE_BANNER');
   });
 
   it('renders nothing when ads are removed', async () => {
@@ -80,38 +105,47 @@ describe('AdBanner', () => {
     expect(tree.toJSON()).toBeNull();
   });
 
-  it('hides while the keyboard is open', async () => {
-    const tree = await render();
+  it('hides while the keyboard is open and reloads after it closes', async () => {
+    const tree = await renderLoaded();
     await act(async () => keyboardHandlers.keyboardDidShow());
     expect(tree.toJSON()).toBeNull();
     await act(async () => keyboardHandlers.keyboardDidHide());
     expect(byTestId(tree, 'ad-banner')).toHaveLength(1);
+    expect(byTestId(tree, 'remove-ads')).toHaveLength(0);
   });
 
-  it('collapses after a failed ad load', async () => {
-    const tree = await render();
+  it('collapses after a failed ad load and retries on the next foreground', async () => {
+    const tree = await renderLoaded();
     await act(async () => tree.root.findByType(BannerAd).props.onAdFailedToLoad(new Error('no fill')));
     expect(byTestId(tree, 'ad-banner')).toHaveLength(0);
-    expect(byTestId(tree, 'remove-ads')).toHaveLength(1);
+    expect(byTestId(tree, 'remove-ads')).toHaveLength(0);
+    await act(async () => appStateHandlers.forEach(handler => handler('active')));
+    expect(byTestId(tree, 'ad-banner')).toHaveLength(1);
+  });
+
+  it('keeps touch targets from reaching into the ad', async () => {
+    const tree = await renderLoaded(fakeStore({ privacyOptionsRequired: true }));
+    expect(tree.root.findByProps({ testID: 'remove-ads' }).props.hitSlop).toMatchObject({ bottom: 0 });
+    expect(tree.root.findByProps({ testID: 'privacy-options' }).props.hitSlop).toMatchObject({ bottom: 0 });
   });
 
   it('remove ads calls buyRemoveAds', async () => {
     const store = fakeStore();
-    const tree = await render(store);
+    const tree = await renderLoaded(store);
     await act(async () => tree.root.findByProps({ testID: 'remove-ads' }).props.onPress());
     expect(store.getState().buyRemoveAds).toHaveBeenCalledTimes(1);
   });
 
   it('shows privacy settings only when required', async () => {
-    expect(byTestId(await render(), 'privacy-options')).toHaveLength(0);
+    expect(byTestId(await renderLoaded(), 'privacy-options')).toHaveLength(0);
     const store = fakeStore({ privacyOptionsRequired: true });
-    const tree = await render(store);
+    const tree = await renderLoaded(store);
     await act(async () => tree.root.findByProps({ testID: 'privacy-options' }).props.onPress());
     expect(store.getState().showPrivacyOptions).toHaveBeenCalledTimes(1);
   });
 
   it('shows pending and failure messages', async () => {
-    expect(texts(await render(fakeStore({ purchasePending: true })))).toContain(en['ads.purchasePending']);
-    expect(texts(await render(fakeStore({ lastError: 'purchase-failed' })))).toContain(en['ads.purchaseFailed']);
+    expect(texts(await renderLoaded(fakeStore({ purchasePending: true })))).toContain(en['ads.purchasePending']);
+    expect(texts(await renderLoaded(fakeStore({ lastError: 'purchase-failed' })))).toContain(en['ads.purchaseFailed']);
   });
 });

@@ -6,6 +6,7 @@ import {createInstallationSync,type InstallationSync} from '../sync/installation
 import { createMonetizationStore } from '../monetization/monetizationStore';
 import { createPlayBillingAdapter, type BillingAdapter } from '../monetization/billing';
 import { createGoogleAdsAdapter, type AdsAdapter } from '../monetization/ads';
+import { bannerUnitId } from '../monetization/adConfig';
 
 export interface AppStores {
   db: Awaited<ReturnType<typeof openMigratedDatabase>>;
@@ -34,6 +35,7 @@ export async function createAppStores(options:{
     db,
     billing: options.monetizationDeps?.billing ?? createPlayBillingAdapter(),
     ads: options.monetizationDeps?.ads ?? createGoogleAdsAdapter(),
+    adsAvailable: bannerUnitId(__DEV__) !== null,
   });
 
   try {
