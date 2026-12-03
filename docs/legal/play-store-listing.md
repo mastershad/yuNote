@@ -56,8 +56,12 @@ MADE FOR YOUR PHONE
   Czech, Polish, Estonian, Latvian)
 
 PRIVATE BY DEFAULT
-No account, no ads, no analytics. yuNote does not send your notes anywhere —
-they never leave your device.
+No account, no analytics. yuNote does not send your notes anywhere — they
+never leave your device.
+
+ADS
+yuNote shows a small banner ad. A one-time purchase removes it for good on
+your Google account, including after reinstalling or on a new phone.
 ```
 
 ru-RU:
@@ -85,8 +89,13 @@ yuNote — простое и приватное место для заметок
   хорватский, чешский, польский, эстонский, латышский)
 
 ПРИВАТНОСТЬ ПО УМОЛЧАНИЮ
-Без аккаунта, рекламы и аналитики. yuNote никуда не отправляет ваши
-заметки — они не покидают устройство.
+Без аккаунта и аналитики. yuNote никуда не отправляет ваши заметки — они не
+покидают устройство.
+
+РЕКЛАМА
+В yuNote показывается небольшой рекламный баннер. Разовая покупка убирает его
+навсегда для вашего Google-аккаунта — в том числе после переустановки и на
+новом телефоне.
 ```
 
 ## Категория
@@ -111,20 +120,38 @@ yuNote — простое и приватное место для заметок
 
 ## Data safety (версия 1)
 
-Проверено по коду: без привязки к Key Fob приложение не делает сетевых
-запросов (`installationSync.flushIfEnrolled` выходит сразу, если установка не
-привязана), а привязку может начать только Key Fob, подписанный тем же
-ключом. Для версии 1:
+Проверено по коду: без привязки к Key Fob сам yuNote не делает сетевых
+запросов с вашими данными (`installationSync.flushIfEnrolled` выходит сразу,
+если установка не привязана). Сетевые запросы делают только Google Mobile Ads
+SDK (AdMob, вместе с формой согласия UMP) и Google Play Billing. Заметки и
+списки им не передаются. Для версии 1:
 
-- **Does your app collect or share any of the required user data types?** — No
-- **Data encrypted in transit / deletion request** — не применимо (данные не
-  собираются); удаление = удаление приложения или данных в настройках Android
+- **Does your app collect or share any of the required user data types?** — Yes
+  (через Google Mobile Ads SDK). Заполнять по актуальному описанию Google
+  «Google Mobile Ads SDK — data disclosure» на момент отправки формы, обычно:
+  - **Device or other IDs** (рекламный ID): collected + shared; цель —
+    Advertising or marketing, Fraud prevention, security, and compliance;
+  - **App activity → App interactions** (показы/нажатия рекламы): collected +
+    shared; цель — Advertising or marketing, Analytics;
+  - **App info and performance → Diagnostics**: collected; цель — Analytics;
+  - **Location → Approximate location** (по IP): collected + shared; цель —
+    Advertising or marketing.
+  Сбор обязателен (без него реклама не показывается), но пользователь в
+  ЕЭЗ/UK может отказаться от персонализации через форму согласия.
+- **Purchase history**: покупку обрабатывает Google Play; yuNote видит только
+  факт покупки `remove_ads` и не отправляет его никуда, поэтому отдельно не
+  указывается (сверить с текущей подсказкой Play Console).
+- **Data encrypted in transit** — Yes (SDK Google работают по HTTPS).
+- **Deletion request** — заметки удаляются вместе с приложением или его
+  данными; рекламный ID пользователь сбрасывает в настройках Android.
 
 При выходе Key Fob форму нужно обновить (см. «Для версии с Key Fob»).
 
 ## Прочие разделы App content
 
-- **Ads:** No ads.
+- **Ads:** Yes, my app contains ads.
+- **Advertising ID:** Yes — используется Google Mobile Ads SDK для рекламы
+  (SDK сам добавляет разрешение `com.google.android.gms.permission.AD_ID`).
 - **App access:** All functionality is available without special access (нет
   входа в аккаунт).
 - **Target audience:** 18+ (или 13+, если хотите шире; детская аудитория
@@ -163,7 +190,8 @@ App activity → User-generated content (текст заметок и списк
 - [ ] Подставить `[КОНТАКТНЫЙ EMAIL]` и `[URL ПОЛИТИКИ КОНФИДЕНЦИАЛЬНОСТИ]`
 - [ ] Опубликовать политику конфиденциальности по публичному URL
 - [ ] Иконка 512×512, feature graphic 1024×500, скриншоты en-US и ru-RU
-- [ ] Data safety, Ads, App access, Target audience, Content rating
+- [ ] Data safety, Ads, Advertising ID, App access, Target audience, Content rating
+- [ ] Всё из раздела «Реклама и покупка» в `docs/RELEASE.md`
 - [ ] Настроить App signing со своим ключом (`docs/RELEASE.md`)
 - [ ] Закрытое тестирование (для нового личного аккаунта: 12+ тестировщиков,
       14 дней подряд) → затем Production
