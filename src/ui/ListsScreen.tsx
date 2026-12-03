@@ -14,6 +14,7 @@ import { createListsStore } from '../state/listsStore';
 import { EmptyState, FloatingAddButton, InlineError, ScreenHeader } from './components';
 import { ListEditor } from './ListEditor';
 import type { ThemePalette } from './theme';
+import { useTranslation } from '../i18n';
 
 export function ListsScreen(props: {
   store: ReturnType<typeof createListsStore>;
@@ -27,10 +28,11 @@ export function ListsScreen(props: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const styles = useMemo(() => makeStyles(props.palette), [props.palette]);
+  const { t } = useTranslation();
 
   useEffect(() => {
     props.store.getState().loadLists().catch(loadError => {
-      setError(loadError instanceof Error ? loadError.message : 'Не удалось загрузить списки');
+      setError(loadError instanceof Error ? loadError.message : t('lists.loadFailed'));
     });
   }, [props.store]);
 
@@ -51,7 +53,7 @@ export function ListsScreen(props: {
   const createList = async () => {
     const title = newTitle.trim();
     if (!title) {
-      setError('Введите название списка');
+      setError(t('lists.nameRequired'));
       return;
     }
     setBusy(true);
@@ -60,7 +62,7 @@ export function ListsScreen(props: {
       await props.store.getState().createList(title);
       setCreating(false);
     } catch (createError) {
-      setError(createError instanceof Error ? createError.message : 'Не удалось создать список');
+      setError(createError instanceof Error ? createError.message : t('lists.createFailed'));
     } finally {
       setBusy(false);
     }
@@ -68,11 +70,11 @@ export function ListsScreen(props: {
 
   return (
     <View testID="lists-screen" style={styles.screen}>
-      <ScreenHeader eyebrow="YUNOTE" title="Списки" subtitle="Планы, покупки и важные дела." palette={props.palette} />
+      <ScreenHeader eyebrow="YUNOTE" title={t('lists.title')} subtitle={t('lists.subtitle')} palette={props.palette} />
       {error && !creating ? <View style={styles.errorWrap}><InlineError message={error} palette={props.palette} /></View> : null}
       <ScrollView contentContainerStyle={lists.length ? styles.list : styles.emptyList}>
         {lists.length === 0 ? (
-          <EmptyState symbol="✓" title="Создайте первый список" body="Добавляйте пункты и отмечайте выполненное." palette={props.palette} />
+          <EmptyState symbol="✓" title={t('lists.emptyTitle')} body={t('lists.emptyBody')} palette={props.palette} />
         ) : null}
         {lists.map(list => {
           const items = itemsByListId[list.id] ?? [];
@@ -86,38 +88,38 @@ export function ListsScreen(props: {
               <View style={styles.listGlyph}><Text style={styles.listGlyphText}>✓</Text></View>
               <View style={styles.cardText}>
                 <View style={styles.titleRow}>
-                  {list.sharingMode==='partner'?<Text testID={`partner-rings-${list.id}`} accessibilityLabel="Партнёрский список" style={styles.rings}>💍💍</Text>:null}
+                  {list.sharingMode==='partner'?<Text testID={`partner-rings-${list.id}`} accessibilityLabel={t('lists.partnerList')} style={styles.rings}>💍💍</Text>:null}
                   <Text style={styles.cardTitle}>{list.title}</Text>
                 </View>
-                <Text style={styles.cardMeta}>{completed} из {items.length} выполнено</Text>
+                <Text style={styles.cardMeta}>{t('lists.progress', { completed, total: items.length })}</Text>
               </View>
               <Text style={styles.chevron}>›</Text>
             </Pressable>
           );
         })}
       </ScrollView>
-      <FloatingAddButton testID="add-list" label="Добавить список" onPress={startCreate} palette={props.palette} />
+      <FloatingAddButton testID="add-list" label={t('lists.add')} onPress={startCreate} palette={props.palette} />
       <Modal visible={creating} transparent animationType="fade" onRequestClose={() => setCreating(false)}>
         <View style={styles.scrim}>
           <View style={styles.dialog}>
-            <Text style={styles.dialogEyebrow}>НОВЫЙ СПИСОК</Text>
-            <Text style={styles.dialogTitle}>Как его назвать?</Text>
+            <Text style={styles.dialogEyebrow}>{t('lists.newEyebrow')}</Text>
+            <Text style={styles.dialogTitle}>{t('lists.newTitle')}</Text>
             <TextInput
               autoFocus
               testID="new-list-title"
               value={newTitle}
               onChangeText={value => { setNewTitle(value); setError(''); }}
               onSubmitEditing={createList}
-              placeholder="Например, Покупки"
+              placeholder={t('lists.namePlaceholder')}
               placeholderTextColor={props.palette.mutedText}
               style={styles.input}
               returnKeyType="done"
             />
             {error ? <Text testID="list-title-error" style={styles.validation}>{error}</Text> : null}
             <View style={styles.dialogActions}>
-              <Pressable onPress={() => setCreating(false)} style={styles.secondaryButton}><Text style={styles.secondaryText}>Отмена</Text></Pressable>
+              <Pressable onPress={() => setCreating(false)} style={styles.secondaryButton}><Text style={styles.secondaryText}>{t('common.cancel')}</Text></Pressable>
               <Pressable testID="save-list" onPress={createList} disabled={busy} style={styles.primaryButton}>
-                {busy ? <ActivityIndicator color={props.palette.onAccent} /> : <Text style={styles.primaryText}>Создать</Text>}
+                {busy ? <ActivityIndicator color={props.palette.onAccent} /> : <Text style={styles.primaryText}>{t('lists.create')}</Text>}
               </Pressable>
             </View>
           </View>

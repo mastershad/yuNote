@@ -12,7 +12,12 @@
     "@op-engineering/op-sqlite": "^18.2.0",
     "react": "19.2.3",
     "react-native": "0.86.0",
+    "react-native-gesture-handler": "^3.3.0",
     "react-native-get-random-values": "^1.11.0",
+    "react-native-google-mobile-ads": "^17.4.0",
+    "react-native-iap": "^17.6.2",
+    "react-native-localize": "^3.7.2",
+    "react-native-nitro-modules": "^0.37.2",
     "uuid": "^11.0.5",
     "zustand": "^5.0.14"
   },

@@ -2,6 +2,18 @@ apply plugin: "com.android.application"
 apply plugin: "org.jetbrains.kotlin.android"
 apply plugin: "com.facebook.react"
 
+// Production signing is opt-in via android/keystore.properties (gitignored,
+// see keystore.properties.example). Without that file, `release` keeps
+// signing with the shared debug cert so local builds stay IPC-compatible
+// with a debug-signed Key Fob build during development. Only builds meant
+// for Play upload should have keystore.properties present.
+def keystorePropertiesFile = rootProject.file("keystore.properties")
+def keystoreProperties = new Properties()
+def hasProdSigning = keystorePropertiesFile.exists()
+if (hasProdSigning) {
+    keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
+}
+
 /**
  * This is the configuration block to customize your React Native Android app.
  * By default you don't need to apply any configuration, just uncomment the lines you need.
@@ -78,6 +90,20 @@ android {
     compileSdk rootProject.ext.compileSdkVersion
 
     namespace "com.yunote.app"
+
+    // Windows CMake path-length fix (same class of issue documented in the
+    // sibling IoT-Key-Fob-Project repo's docs/known-development-issues.md
+    // §4, "First occurrence (M3)"): react-native-gesture-handler's codegen
+    // output, compiled as part of THIS app module's own CMake build, pushes
+    // object-file paths past Windows' ~260-char limit from this repo's
+    // checkout depth. Relocating the app module's own build staging
+    // directory to a short path fixes it.
+    externalNativeBuild {
+        cmake {
+            buildStagingDirectory "C:/rncxx/yunote"
+        }
+    }
+
     defaultConfig {
         applicationId "com.yunote.app"
         minSdkVersion rootProject.ext.minSdkVersion
@@ -93,15 +119,26 @@ android {
             keyAlias 'androiddebugkey'
             keyPassword 'android'
         }
+        if (hasProdSigning) {
+            release {
+                storeFile rootProject.file(keystoreProperties['storeFile'])
+                storePassword keystoreProperties['storePassword']
+                keyAlias keystoreProperties['keyAlias']
+                keyPassword keystoreProperties['keyPassword']
+            }
+        }
     }
     buildTypes {
         debug {
             signingConfig signingConfigs.debug
         }
         release {
-            // Caution! In production, you need to generate your own keystore file.
-            // see https://reactnative.dev/docs/signed-apk-android.
-            signingConfig signingConfigs.debug
+            // Signed with the Play UPLOAD key only when android/keystore.properties
+            // is present (Play upload builds; Google re-signs with the shared
+            // platform app signing key, see docs/RELEASE.md); otherwise shares the
+            // debug cert so local `assembleRelease` stays IPC-compatible with Key
+            // Fob dev builds.
+            signingConfig hasProdSigning ? signingConfigs.release : signingConfigs.debug
             minifyEnabled enableProguardInReleaseBuilds
             proguardFiles getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro"
         }

@@ -1,5 +1,5 @@
 import { openMigratedDatabase } from '../../src/db/connection';
-import { runLocalOperation, OperationPayloadMismatchError } from '../../src/data/localOperation';
+import { runLocalOperation, runLocalOnlyTransaction, OperationPayloadMismatchError } from '../../src/data/localOperation';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -70,6 +70,83 @@ describe('runLocalOperation', () => {
         throw new Error('must not execute after restart');
       }});
       expect(replay).toEqual({ replayed:true,revision:1,result:{ message:'готово',status:'applied' } });
+    } finally { db.close(); }
+  });
+
+  it('never journals a class event, even when mixed with a journaled event', async () => {
+    const db=await openMigratedDatabase({ name:'test.sqlite', location:dir });
+    try {
+      await runLocalOperation(db,{ operationId:'op-mixed', request:{}, execute:async()=>({
+        result:{ status:'applied' }, events:[
+          { entityType:'class', entityId:'c1', mutation:'upsert', payload:{ id:'c1', name:'Работа' } },
+          { entityType:'note', entityId:'n1', mutation:'upsert', payload:{ id:'n1', title:'Идея' } },
+        ],
+      })});
+      const rows=(await db.execute('SELECT sequence,entity_type,entity_id FROM mutation_journal ORDER BY sequence')).rows;
+      expect(rows).toEqual([{ sequence:0, entity_type:'note', entity_id:'n1' }]);
+    } finally { db.close(); }
+  });
+
+  it('keeps journal sequence dense when a class event is interleaved between journaled events', async () => {
+    const db=await openMigratedDatabase({ name:'test.sqlite', location:dir });
+    try {
+      await runLocalOperation(db,{ operationId:'op-interleaved', request:{}, execute:async()=>({
+        result:{ status:'applied' }, events:[
+          { entityType:'note', entityId:'n1', mutation:'upsert', payload:{ id:'n1', title:'Первая' } },
+          { entityType:'class', entityId:'c1', mutation:'upsert', payload:{ id:'c1', name:'Работа' } },
+          { entityType:'note', entityId:'n2', mutation:'upsert', payload:{ id:'n2', title:'Вторая' } },
+        ],
+      })});
+      const rows=(await db.execute('SELECT sequence,entity_type,entity_id FROM mutation_journal ORDER BY sequence')).rows;
+      expect(rows).toEqual([
+        { sequence:0, entity_type:'note', entity_id:'n1' },
+        { sequence:1, entity_type:'note', entity_id:'n2' },
+      ]);
+    } finally { db.close(); }
+  });
+
+  it('rejects an operation whose events are all class-typed, since nothing would be journaled', async () => {
+    const db=await openMigratedDatabase({ name:'test.sqlite', location:dir });
+    try {
+      await expect(runLocalOperation(db,{ operationId:'op-class-only', request:{}, execute:async()=>({
+        result:{ status:'applied' }, events:[
+          { entityType:'class', entityId:'c1', mutation:'upsert', payload:{ id:'c1', name:'Работа' } },
+        ],
+      })})).rejects.toThrow('local operation must journal at least one non-class event');
+      expect((await db.execute('SELECT revision FROM dataset_state')).rows).toEqual([{ revision:0 }]);
+      expect((await db.execute('SELECT * FROM applied_operations')).rows).toEqual([]);
+    } finally { db.close(); }
+  });
+});
+
+describe('runLocalOnlyTransaction', () => {
+  let dir:string;
+  beforeEach(() => { dir=mkdtempSync(join(tmpdir(),'yunote-local-only-')); });
+  afterEach(() => rmSync(dir,{ recursive:true, force:true }));
+
+  it('commits its own writes and returns the callback result, without touching sync bookkeeping', async () => {
+    const db=await openMigratedDatabase({ name:'test.sqlite', location:dir });
+    try {
+      const result=await runLocalOnlyTransaction(db, async(tx)=>{
+        await tx.execute("INSERT INTO classes (id,name,created_at,updated_at,rev,position) VALUES ('c1','Работа','t','t',1,0)");
+        return { id:'c1' };
+      });
+      expect(result).toEqual({ id:'c1' });
+      expect((await db.execute('SELECT id,name FROM classes')).rows).toEqual([{ id:'c1', name:'Работа' }]);
+      expect((await db.execute('SELECT revision FROM dataset_state')).rows).toEqual([{ revision:0 }]);
+      expect((await db.execute('SELECT * FROM mutation_journal')).rows).toEqual([]);
+      expect((await db.execute('SELECT * FROM applied_operations')).rows).toEqual([]);
+    } finally { db.close(); }
+  });
+
+  it('rolls back its writes if the callback throws', async () => {
+    const db=await openMigratedDatabase({ name:'test.sqlite', location:dir });
+    try {
+      await expect(runLocalOnlyTransaction(db, async(tx)=>{
+        await tx.execute("INSERT INTO classes (id,name,created_at,updated_at,rev,position) VALUES ('c1','Работа','t','t',1,0)");
+        throw new Error('simulated crash');
+      })).rejects.toThrow('simulated crash');
+      expect((await db.execute('SELECT * FROM classes')).rows).toEqual([]);
     } finally { db.close(); }
   });
 });

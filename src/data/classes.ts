@@ -1,8 +1,7 @@
 import type { OpSqliteDb, OpSqliteExecutor } from '../db/connection';
 import { generateId, nowIso } from './id';
-import { runLocalOperation, type JournalEvent } from './localOperation';
-import { updateNoteInTransaction } from './notes';
-import { updateListInTransaction } from './lists';
+import { runLocalOnlyTransaction, runLocalOperation, type JournalEvent } from './localOperation';
+import { updateNoteInTransaction, type Note } from './notes';
 
 export interface Class {
   id: string;
@@ -36,36 +35,136 @@ export async function createClassInTransaction(tx:OpSqliteExecutor,input:{ id:st
 
 export async function createClass(db: OpSqliteDb, name: string): Promise<Class> {
   const id = generateId();
-  const outcome=await runLocalOperation(db,{ operationId:generateId(),request:{ action:'createClass',id,name },execute:async(tx)=>{
-    const created=await createClassInTransaction(tx,{ id,name });
-    return { result:created.klass,events:created.events };
-  }});
-  return outcome.result;
+  return runLocalOnlyTransaction(db, async (tx) => {
+    const created = await createClassInTransaction(tx, { id, name });
+    return created.klass;
+  });
 }
 
-export async function deleteClassInTransaction(tx:OpSqliteExecutor,id:string):Promise<JournalEvent[]> {
+export async function deleteClassInTransaction(tx:OpSqliteExecutor,id:string):Promise<void> {
   const { rows:classRows }=await tx.execute('SELECT id FROM classes WHERE id=?',[id]);
   if (!classRows?.length) throw new Error(`Class not found: ${id}`);
-  const { rows:noteRows }=await tx.execute('SELECT id FROM notes WHERE class_id=? ORDER BY id',[id]);
-  const events:JournalEvent[]=[];
-  for (const row of (noteRows ?? []) as { id:string }[]) {
-    const updated=await updateNoteInTransaction(tx,row.id,{ classId:null });
-    events.push(...updated.events);
-  }
-  const { rows:listRows }=await tx.execute('SELECT id FROM lists WHERE class_id=? ORDER BY id',[id]);
-  for (const row of (listRows ?? []) as { id:string }[]) {
-    const updated=await updateListInTransaction(tx,row.id,{ classId:null });
-    events.push(...updated.events);
-  }
+  const { rows:noteRows }=await tx.execute('SELECT id FROM notes WHERE class_id=? LIMIT 1',[id]);
+  if (noteRows?.length) throw new Error(`Cannot delete class ${id}: it still has member notes`);
+  const { rows:listRows }=await tx.execute('SELECT id FROM lists WHERE class_id=? LIMIT 1',[id]);
+  if (listRows?.length) throw new Error(`Cannot delete class ${id}: it still has member lists`);
   await tx.execute('DELETE FROM classes WHERE id=?',[id]);
-  events.push({ entityType:'class',entityId:id,mutation:'delete' });
-  return events;
+}
+
+export async function renameClassInTransaction(tx:OpSqliteExecutor,id:string,name:string):Promise<Class> {
+  const { rows }=await tx.execute('SELECT * FROM classes WHERE id=?',[id]);
+  if (!rows?.[0]) throw new Error(`Class not found: ${id}`);
+  const existing=toClass(rows[0] as unknown as ClassRow);
+  const klass:Class={ ...existing,name,rev:existing.rev+1,updatedAt:nowIso() };
+  await tx.execute('UPDATE classes SET name=?,rev=?,updated_at=? WHERE id=?',[klass.name,klass.rev,klass.updatedAt,id]);
+  return klass;
+}
+
+export async function renameClass(db: OpSqliteDb, id: string, name: string): Promise<Class> {
+  return runLocalOnlyTransaction(db, (tx) => renameClassInTransaction(tx, id, name));
 }
 
 export async function deleteClass(db: OpSqliteDb, id: string): Promise<void> {
-  await runLocalOperation(db,{ operationId:generateId(),request:{ action:'deleteClass',id },execute:async(tx)=>({
-    result:{ status:'deleted' },events:await deleteClassInTransaction(tx,id),
-  })});
+  await runLocalOnlyTransaction(db, async (tx) => {
+    await deleteClassInTransaction(tx, id);
+  });
+}
+
+async function touchClassInTransaction(tx: OpSqliteExecutor, classId: string): Promise<JournalEvent[]> {
+  const { rows } = await tx.execute('SELECT * FROM classes WHERE id=?', [classId]);
+  if (!rows?.[0]) throw new Error(`Class not found: ${classId}`);
+  const existing = toClass(rows[0] as unknown as ClassRow);
+  const klass: Class = { ...existing, rev: existing.rev + 1, updatedAt: nowIso() };
+  await tx.execute('UPDATE classes SET rev=?,updated_at=? WHERE id=?', [klass.rev, klass.updatedAt, classId]);
+  return [{ entityType: 'class', entityId: classId, mutation: 'upsert', payload: klass }];
+}
+
+// Called after any operation that can reduce a class's membership, from both
+// the "remove to root" and "delete note" paths, so the ≥2-member invariant
+// holds regardless of how membership shrank. Returns the events its own
+// writes produced (a note-unwrap event, a class delete/touch event, or
+// nothing) -- callers splice these into their own combined events array.
+export async function dissolveClassIfNeededInTransaction(tx: OpSqliteExecutor, classId: string): Promise<JournalEvent[]> {
+  const { rows } = await tx.execute('SELECT id FROM notes WHERE class_id=?', [classId]);
+  const remaining = (rows ?? []) as unknown as { id: string }[];
+  if (remaining.length >= 2) return touchClassInTransaction(tx, classId);
+  const events: JournalEvent[] = [];
+  if (remaining.length === 1) {
+    const unwrapped = await updateNoteInTransaction(tx, remaining[0].id, { classId: null });
+    events.push(...unwrapped.events);
+  }
+  await tx.execute('DELETE FROM classes WHERE id=?', [classId]);
+  events.push({ entityType: 'class', entityId: classId, mutation: 'delete' });
+  return events;
+}
+
+// `name` comes from the UI (already localized) -- the data layer stays
+// language-agnostic.
+export async function createClassFromNotes(db: OpSqliteDb, input: { noteAId: string; noteBId: string; name: string }): Promise<Class> {
+  if (input.noteAId === input.noteBId) throw new Error('Cannot create a class from a note and itself');
+  const id = generateId();
+  const outcome = await runLocalOperation(db, {
+    operationId: generateId(),
+    request: { action: 'createClassFromNotes', id, noteAId: input.noteAId, noteBId: input.noteBId, name: input.name },
+    execute: async (tx) => {
+      const { rows: rowsA } = await tx.execute('SELECT class_id FROM notes WHERE id=?', [input.noteAId]);
+      const { rows: rowsB } = await tx.execute('SELECT class_id FROM notes WHERE id=?', [input.noteBId]);
+      if (!rowsA?.[0] || !rowsB?.[0]) throw new Error('One or both notes no longer exist');
+      const classIdA = (rowsA[0] as unknown as { class_id: string | null }).class_id;
+      const classIdB = (rowsB[0] as unknown as { class_id: string | null }).class_id;
+      if (classIdA !== null || classIdB !== null) throw new Error('One or both notes already belongs to a class');
+      const created = await createClassInTransaction(tx, { id, name: input.name });
+      const updatedA = await updateNoteInTransaction(tx, input.noteAId, { classId: id });
+      const updatedB = await updateNoteInTransaction(tx, input.noteBId, { classId: id });
+      return { result: created.klass, events: [...created.events, ...updatedA.events, ...updatedB.events] };
+    },
+  });
+  return outcome.result;
+}
+
+export async function addNoteToClass(db: OpSqliteDb, input: { noteId: string; classId: string }): Promise<Note> {
+  const outcome = await runLocalOperation(db, {
+    operationId: generateId(),
+    request: { action: 'addNoteToClass', noteId: input.noteId, classId: input.classId },
+    execute: async (tx) => {
+      const { rows: noteRows } = await tx.execute('SELECT class_id FROM notes WHERE id=?', [input.noteId]);
+      if (!noteRows?.[0]) throw new Error(`Note not found: ${input.noteId}`);
+      const currentClassId = (noteRows[0] as unknown as { class_id: string | null }).class_id;
+      if (currentClassId !== null) throw new Error(`Note ${input.noteId} already belongs to a class`);
+      const { rows: classRows } = await tx.execute('SELECT id FROM classes WHERE id=?', [input.classId]);
+      if (!classRows?.[0]) throw new Error(`Class not found: ${input.classId}`);
+      const updated = await updateNoteInTransaction(tx, input.noteId, { classId: input.classId });
+      const touched = await touchClassInTransaction(tx, input.classId);
+      return { result: updated.note, events: [...updated.events, ...touched] };
+    },
+  });
+  return outcome.result;
+}
+
+export async function removeNoteFromClass(db: OpSqliteDb, noteId: string): Promise<Note> {
+  const outcome = await runLocalOperation(db, {
+    operationId: generateId(),
+    request: { action: 'removeNoteFromClass', noteId },
+    execute: async (tx) => {
+      const { rows } = await tx.execute('SELECT class_id FROM notes WHERE id=?', [noteId]);
+      if (!rows?.[0]) throw new Error(`Note not found: ${noteId}`);
+      const classId = (rows[0] as unknown as { class_id: string | null }).class_id;
+      if (classId === null) throw new Error(`Note ${noteId} is not in a class`);
+      const updated = await updateNoteInTransaction(tx, noteId, { classId: null });
+      const dissolveEvents = await dissolveClassIfNeededInTransaction(tx, classId);
+      return { result: updated.note, events: [...updated.events, ...dissolveEvents] };
+    },
+  });
+  return outcome.result;
+}
+
+export async function listClassNoteCounts(db: OpSqliteDb): Promise<Record<string, number>> {
+  const { rows } = await db.execute('SELECT class_id, COUNT(*) as count FROM notes WHERE class_id IS NOT NULL GROUP BY class_id');
+  const counts: Record<string, number> = {};
+  for (const row of (rows ?? []) as unknown as { class_id: string; count: number }[]) {
+    counts[row.class_id] = row.count;
+  }
+  return counts;
 }
 
 export async function listClasses(db: OpSqliteDb): Promise<Class[]> {

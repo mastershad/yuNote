@@ -10,10 +10,13 @@ import {
   useColorScheme,
   View,
 } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { createAppStores, type AppStores } from './src/app/stores';
 import { NotesScreen } from './src/ui/NotesScreen';
 import { ListsScreen } from './src/ui/ListsScreen';
 import { getThemePalette, type ThemePalette } from './src/ui/theme';
+import { LocaleProvider, useTranslation } from './src/i18n';
+import { AdBanner } from './src/monetization/AdBanner';
 
 type Tab = 'notes' | 'lists';
 
@@ -21,12 +24,23 @@ export interface AppProps {
   bootstrap?: () => Promise<AppStores>;
 }
 
-export default function App({ bootstrap = createAppStores }: AppProps) {
+export default function App(props: AppProps) {
+  return (
+    <LocaleProvider>
+      <AppShell {...props} />
+    </LocaleProvider>
+  );
+}
+
+function AppShell({ bootstrap = createAppStores }: AppProps) {
+  const { t } = useTranslation();
   const mode = useColorScheme() === 'dark' ? 'dark' : 'light';
   const palette = useMemo(() => getThemePalette(mode), [mode]);
   const styles = useMemo(() => createStyles(palette), [palette]);
   const [stores, setStores] = useState<AppStores | null>(null);
-  const [startupError, setStartupError] = useState<string | null>(null);
+  // `message: null` = a non-Error rejection; rendered as the localized
+  // "unknown error" at display time so the bootstrap effect needn't depend on `t`.
+  const [startupError, setStartupError] = useState<{ message: string | null } | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [tab, setTab] = useState<Tab>('notes');
 
@@ -52,13 +66,16 @@ export default function App({ bootstrap = createAppStores }: AppProps) {
         if (active) {
           setStores(value);
           value.requestSync();
+          value.monetization.getState().start().catch(() => {
+            // Ads and billing are optional; the notes app works without them.
+          });
         } else {
           value.close();
         }
       })
       .catch(error => {
         if (active) {
-          setStartupError(error instanceof Error ? error.message : 'Неизвестная ошибка');
+          setStartupError({ message: error instanceof Error ? error.message : null });
         }
       });
 
@@ -72,71 +89,78 @@ export default function App({ bootstrap = createAppStores }: AppProps) {
     if (!stores) return;
     const subscription = AppState.addEventListener('change', nextState => {
       if (nextState !== 'active') return;
-      const noteOptions = stores.notes.getState().lastLoadOptions ?? { sort: 'date-desc' as const };
+      const noteOptions = stores.notes.getState().lastLoadOptions ?? { classId: null, sort: 'date-desc' as const };
       void Promise.all([
         stores.notes.getState().loadNotes(noteOptions),
         stores.lists.getState().loadLists(),
+        stores.classes.getState().loadClasses(),
       ]).catch(() => {
         // The next explicit screen action will retry; keep the current local view usable.
       });
       stores.requestSync();
+      stores.monetization.getState().refresh().catch(() => {
+        // Keep the cached entitlement; the next foreground return retries.
+      });
     });
     return () => subscription.remove();
   }, [stores]);
 
   return (
-    <View style={styles.safeArea}>
-      <StatusBar
-        barStyle={mode === 'dark' ? 'light-content' : 'dark-content'}
-        backgroundColor={palette.statusBar}
-      />
-      {!stores && !startupError ? (
-        <View style={styles.center} testID="startup-loading">
-          <View style={styles.brandMark}><Text style={styles.brandEmoji}>🦝</Text></View>
-          <ActivityIndicator size="large" color={palette.accent} />
-          <Text style={styles.muted}>Открываем ваши заметки…</Text>
-        </View>
-      ) : null}
-      {!stores && startupError ? (
-        <View style={styles.center} testID="startup-error">
-          <View style={styles.brandMark}><Text style={styles.brandEmoji}>🦝</Text></View>
-          <Text style={styles.errorTitle}>Не удалось открыть заметки</Text>
-          <Text style={styles.muted}>{startupError}</Text>
-          <Pressable testID="startup-retry" onPress={retry} style={styles.primaryButton}>
-            <Text style={styles.primaryButtonText}>Повторить</Text>
-          </Pressable>
-        </View>
-      ) : null}
-      {stores ? (
-        <View style={styles.app}>
-          <View style={styles.content}>
-            {tab === 'notes' ? (
-              <NotesScreen store={stores.notes} palette={palette} />
-            ) : (
-              <ListsScreen store={stores.lists} palette={palette} />
-            )}
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <View style={styles.safeArea}>
+        <StatusBar
+          barStyle={mode === 'dark' ? 'light-content' : 'dark-content'}
+          backgroundColor={palette.statusBar}
+        />
+        {!stores && !startupError ? (
+          <View style={styles.center} testID="startup-loading">
+            <View style={styles.brandMark}><Text style={styles.brandEmoji}>🦝</Text></View>
+            <ActivityIndicator size="large" color={palette.accent} />
+            <Text style={styles.muted}>{t('app.loading')}</Text>
           </View>
-          <View style={styles.tabBar}>
-            <TabButton
-              label="Заметки"
-              symbol="▤"
-              selected={tab === 'notes'}
-              onPress={() => setTab('notes')}
-              testID="tab-notes"
-              palette={palette}
-            />
-            <TabButton
-              label="Списки"
-              symbol="✓"
-              selected={tab === 'lists'}
-              onPress={() => setTab('lists')}
-              testID="tab-lists"
-              palette={palette}
-            />
+        ) : null}
+        {!stores && startupError ? (
+          <View style={styles.center} testID="startup-error">
+            <View style={styles.brandMark}><Text style={styles.brandEmoji}>🦝</Text></View>
+            <Text style={styles.errorTitle}>{t('app.startupFailed')}</Text>
+            <Text style={styles.muted}>{startupError.message ?? t('app.unknownError')}</Text>
+            <Pressable testID="startup-retry" onPress={retry} style={styles.primaryButton}>
+              <Text style={styles.primaryButtonText}>{t('app.retry')}</Text>
+            </Pressable>
           </View>
-        </View>
-      ) : null}
-    </View>
+        ) : null}
+        {stores ? (
+          <View style={styles.app}>
+            <View style={styles.content}>
+              {tab === 'notes' ? (
+                <NotesScreen store={stores.notes} classesStore={stores.classes} db={stores.db} palette={palette} />
+              ) : (
+                <ListsScreen store={stores.lists} palette={palette} />
+              )}
+            </View>
+            <AdBanner store={stores.monetization} palette={palette} />
+            <View style={styles.tabBar}>
+              <TabButton
+                label={t('app.tabNotes')}
+                symbol="▤"
+                selected={tab === 'notes'}
+                onPress={() => setTab('notes')}
+                testID="tab-notes"
+                palette={palette}
+              />
+              <TabButton
+                label={t('app.tabLists')}
+                symbol="✓"
+                selected={tab === 'lists'}
+                onPress={() => setTab('lists')}
+                testID="tab-lists"
+                palette={palette}
+              />
+            </View>
+          </View>
+        ) : null}
+      </View>
+    </GestureHandlerRootView>
   );
 }
 
